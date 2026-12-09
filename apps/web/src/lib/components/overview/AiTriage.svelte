@@ -32,7 +32,8 @@
   const BATCH = 10;
   let run = $state<{ total: number; done: number; failed: number; active: boolean } | null>(null);
   let note = $state<string | null>(null);
-  let stopping = false;
+  /** Set by "Stop after this one" and when the page is left: the finding being asked about is the last. */
+  let stopping = $state(false);
   onDestroy(() => {
     stopping = true;
   });
@@ -221,7 +222,7 @@
               {t("overview.ai.running", { current: Math.min(run.done + 1, run.total), total: run.total })}
               <span class="text-muted-foreground">{t("overview.ai.runningHint")}</span>
             </span>
-            <Button onclick={() => (stopping = true)}>{t("overview.ai.stop")}</Button>
+            <Button disabled={stopping} onclick={() => (stopping = true)}>{t("overview.ai.stop")}</Button>
           {:else}
             {#if data.canAsk && nextCount > 0}
               <Button onclick={triageNext}>
