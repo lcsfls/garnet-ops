@@ -223,6 +223,17 @@ describe.skipIf(!adminUrl)("AI triage in the worker", () => {
         await send([delta("partial answer")]);
         res.destroy();
         return;
+      } else if (name === "reasoning-stream") {
+        // A reasoning model that thought the answer length away: reasoning deltas, no text, then "length".
+        await send([
+          sse({ choices: [{ delta: { role: "assistant", reasoning: "Let me think about " } }] }),
+          sse({ choices: [{ delta: { reasoning: "this for a long time" } }] }),
+          sse({
+            choices: [{ delta: {}, finish_reason: "length" }],
+            usage: { prompt_tokens: 90, completion_tokens: 64 },
+          }),
+          "data: [DONE]\n\n",
+        ]);
       } else if (name === "controls") {
         await send([delta("a\u0000b\u202Ec\u200Bd\u0007e"), "data: [DONE]\n\n"]);
       }
@@ -667,6 +678,55 @@ describe.skipIf(!adminUrl)("AI triage in the worker", () => {
       expect(JSON.stringify(row), name).not.toMatch(/secret details|stack trace/);
     }
     expect(seen.some((r) => r.path === "/elsewhere")).toBe(false);
+  });
+
+  it("says so when a reasoning model used up the answer length before writing anything", async () => {
+    await configure("reasoning-stream");
+    const s = await seedMessage();
+    await mod.runGeneration(s.messageId);
+    // Not "the answer could not be read": the server is fine, the answer length is too short for this model.
+    expect(await message(s.messageId)).toMatchObject({
+      status: "failed",
+      error: "no-answer",
+      content: "",
+      completionTokens: 64,
+    });
+  });
+
+  it("sends a provider known by name what its models need, and every other server the plain request (ADR 0055)", () => {
+    const request = {
+      model: "m",
+      messages: [{ role: "user", content: "Q" }],
+      maxTokens: 512,
+      temperature: 0.2,
+    };
+    const plain = { model: "m", messages: request.messages, stream: true, max_tokens: 512, temperature: 0.2 };
+    expect(client.chatBody("https://llm.example.lan/v1", request, true)).toEqual(plain);
+    expect(client.chatBody(`http://127.0.0.1:${httpPort}/v1`, request, true)).toEqual(plain);
+    expect(client.chatBody("https://inference.hetzner.com/v1", request, false)).toEqual({
+      ...plain,
+      stream: false,
+      reasoning_effort: "low",
+    });
+    // What only looks like the provider is an unknown server.
+    expect(client.chatBody("https://inference.hetzner.com.example.test/v1", request, true)).toEqual(plain);
+    // The generations of this file went to an unknown server: none of them carried the field.
+    expect(
+      seen
+        .filter((r) => r.path.endsWith("/chat/completions"))
+        .every((r) => !("reasoning_effort" in (r.body ?? {}))),
+    ).toBe(true);
+  });
+
+  it("tells a provider's used-up spending cap from a busy server by the Retry-After header, never by the body", () => {
+    const answer = (headers: Record<string, string>) =>
+      ({ headers, resume: () => undefined }) as unknown as IncomingMessage;
+    expect(client.statusError(429, answer({}), "hetzner")?.code).toBe("quota-exceeded");
+    expect(client.statusError(429, answer({ "retry-after": "12" }), "hetzner")?.code).toBe("rate-limited");
+    // A server of one's own that is busy is busy, with or without the header.
+    expect(client.statusError(429, answer({}))?.code).toBe("rate-limited");
+    expect(client.statusError(401, answer({}), "hetzner")?.code).toBe("auth");
+    expect(client.statusError(200, answer({}), "hetzner")).toBeNull();
   });
 
   it("fails clearly when AI is not configured or switched off", async () => {

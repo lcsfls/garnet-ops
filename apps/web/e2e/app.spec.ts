@@ -2404,6 +2404,133 @@ test.describe("ai", () => {
     }
   });
 
+  test("settings: a hosted service known by name is a preset, and still needs the confirmation (ADR 0055)", async ({
+    page,
+  }) => {
+    const problems = watchForProblems(page);
+    await signedInAt("now");
+    const before = await sql("select base_url, model, max_tokens, external_ack_host from ai_settings");
+    await page.goto("/settings?section=ai");
+    const where = page.getByRole("group", { name: "Where the model runs" });
+    await expect(where.getByRole("button", { name: "Your own server" })).toHaveAttribute(
+      "aria-pressed",
+      "true",
+    );
+    await where.getByRole("button", { name: "Hetzner Inference" }).click();
+    // The address is the service's, not something to type; the key is called what the service calls it.
+    const preset = page.getByTestId("ai-provider");
+    await expect(preset).toContainText("https://inference.hetzner.com/v1");
+    await expect(
+      preset.getByRole("link", { name: "Create an Inference Token in the Hetzner Console" }),
+    ).toHaveAttribute("href", "https://console.hetzner.com/create/inference-token");
+    await expect(page.getByLabel("Server address")).toHaveCount(0);
+    await expect(page.getByLabel("Inference Token")).toBeVisible();
+    // Its models think before they answer: a longer answer is proposed, and the form says why.
+    await expect(page.getByLabel("Longest answer (tokens)")).toHaveValue("4096");
+    await expect(page.getByText("the thinking counts towards this length")).toBeVisible();
+    // Outside the network by what it is: the confirmation is asked for at once, with what the service states.
+    await expect(page.getByText("This address is outside your network")).toBeVisible();
+    await expect(page.getByText("Finding data would be sent to inference.hetzner.com")).toBeVisible();
+    await expect(page.getByText("That is Hetzner's statement and your contract with Hetzner")).toBeVisible();
+    await page.getByLabel("Model", { exact: true }).fill("zai-org/GLM-5.3-Flash");
+    await page.getByRole("button", { name: "Save", exact: true }).click();
+    await expect(page.getByText("Confirm that finding data may be sent to this address.")).toBeVisible();
+    // Nothing was stored, and no request went anywhere.
+    expect(await sql("select base_url, model, max_tokens, external_ack_host from ai_settings")).toEqual(
+      before,
+    );
+    // Back to a server of one's own: an address to type again.
+    await where.getByRole("button", { name: "Your own server" }).click();
+    await expect(page.getByLabel("Server address")).toHaveValue("");
+    await expect(page.getByText("This address is outside your network")).toBeHidden();
+    expect(problems).toEqual([]);
+  });
+
+  test("AI triage on the overview and in the findings list: what was suggested, and asking about the next findings (ADR 0055)", async ({
+    page,
+  }) => {
+    const problems = watchForProblems(page);
+    await signedInAt("now");
+    const threads = (await sql<{ id: string }>("select id from chat_thread")).map((row) => row.id);
+    // The limits of asking are per minute; the tests before this one have used some of them.
+    await sql("delete from rate_limit where key like 'ai:%'");
+    try {
+      const summary = (await (await page.request.get("/api/v1/ai/summary")).json()) as {
+        serious: { open: number; triaged: number; notAsked: number };
+        verdicts: { likely: number };
+        next: string[];
+      };
+      expect(summary.serious.open).toBe(SEEDED.critical + SEEDED.high);
+      expect(summary.next.length).toBeGreaterThan(0);
+      const asking = Math.min(10, summary.next.length);
+
+      await page.goto("/");
+      const card = page.getByTestId("overview-ai");
+      await expect(card).toHaveAttribute("data-state", "ready");
+      await expect(page.getByRole("heading", { name: "AI triage", level: 2 })).toBeVisible();
+      const figures = page.getByTestId("overview-ai-figures");
+      await expect(figures).toContainText(`${summary.serious.triaged} of ${summary.serious.open}`);
+      // The seeded conversation: its suggestion, in the model's words, as text.
+      const latest = page.getByTestId("overview-ai-latest");
+      await expect(latest).toContainText(AI.talked.vulnerabilityId);
+      await expect(latest).toContainText("Exploitable: Likely");
+      await expect(latest).toContainText("pkg-2 is only reachable through the build step");
+      await expect(page.getByTestId("overview-ai-model")).toHaveText("Model e2e-model");
+      await expect(card).not.toContainText("Findings leave your network");
+
+      // One click asks about the next findings, one at a time, and says where it is.
+      const requestsBefore = (await modelRequests(page.request)).length;
+      await card.getByRole("button", { name: `Triage the next ${asking}` }).click();
+      await expect(card.getByRole("status")).toContainText(`of ${asking}`);
+      await expect(card.getByRole("status")).toContainText(`${asking} findings asked about.`, {
+        timeout: 90_000,
+      });
+      await expect(figures).toContainText(`${summary.serious.triaged + asking} of ${summary.serious.open}`);
+      expect((await modelRequests(page.request)).length).toBe(requestsBefore + asking);
+      // Asked like a person asks: each request is in the audit log, and no finding changed for it.
+      expect(
+        await sql("select 1 from finding where state <> 'open' and id = any($1)", [summary.next]),
+      ).toHaveLength(0);
+      if (summary.serious.notAsked <= 10) {
+        await expect(card.getByRole("button", { name: /^Triage the next/ })).toHaveCount(0);
+      }
+
+      // The figure leads to the findings the model thinks can be exploited; each row says so in words.
+      await figures.getByRole("link", { name: String(summary.verdicts.likely + asking) }).click();
+      await expect(page).toHaveURL(/\/findings\?triage=likely/);
+      await expect(page.getByTestId("filter-triage")).toHaveValue("likely");
+      const rows = page.locator("tr.row-link");
+      await expect(rows).toHaveCount(summary.verdicts.likely + asking);
+      await expect(page.getByTestId("finding-ai")).toHaveCount(summary.verdicts.likely + asking);
+      await expect(page.getByTestId("finding-ai").first()).toHaveText("AI: likely exploitable");
+      // The other side of the filter: what nobody asked about yet.
+      await page.getByTestId("filter-triage").selectOption("none");
+      await expect(page).toHaveURL(/triage=none/);
+      await expect(page.getByTestId("finding-ai")).toHaveCount(0);
+      await expect(page.getByRole("navigation", { name: "Pagination" })).toContainText(
+        `${SEEDED.total - summary.verdicts.likely - asking} entries`,
+      );
+      await page.getByRole("button", { name: "Clear filters" }).click();
+      await expect(page).not.toHaveURL(/triage=/);
+
+      // Switched off: the card says so and leads an admin to the settings; what was suggested stays readable.
+      await sql("update ai_settings set enabled = false");
+      await page.goto("/");
+      await expect(page.getByTestId("overview-ai")).toHaveAttribute("data-state", "disabled");
+      await expect(page.getByTestId("overview-ai")).toContainText("AI triage is switched off");
+      await expect(
+        page.getByTestId("overview-ai").getByRole("link", { name: "Set up AI triage" }),
+      ).toHaveAttribute("href", "/settings?section=ai");
+      await expect(page.getByTestId("overview-ai-latest")).toContainText(AI.talked.vulnerabilityId);
+      await expect(page.getByTestId("overview-ai-actions")).toHaveCount(0);
+    } finally {
+      await sql("update ai_settings set enabled = true");
+      await sql("delete from chat_thread where not (id = any($1))", [threads]);
+      await sql("delete from rate_limit where key like 'ai:%'");
+    }
+    expect(problems).toEqual([]);
+  });
+
   test("German labels", async ({ page }) => {
     await page.addInitScript(() => localStorage.setItem("garnetops.language", "de"));
     await page.goto(`/findings?id=${AI.talked.findingId}&ai=1`);

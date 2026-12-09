@@ -319,6 +319,7 @@ export async function runGeneration(messageId: string): Promise<void> {
 
   let code: AiError | null = null;
   let usage: { prompt: number | null; completion: number | null } | null = null;
+  let finishReason: string | null = null;
   try {
     const totalMs = settings.timeoutSeconds * 1000;
     const result = await streamChat(
@@ -342,6 +343,7 @@ export async function runGeneration(messageId: string): Promise<void> {
       },
     );
     usage = result.usage;
+    finishReason = result.finish;
     if (!truncated) take(sanitizeModelText(filter.end()));
   } catch (error) {
     code = error instanceof ModelError ? error.code : "internal";
@@ -356,7 +358,9 @@ export async function runGeneration(messageId: string): Promise<void> {
   });
   if (writer.stopped) return; // the user pressed Stop: its state is already final
   if (truncated) code = "too-large";
-  if (!code && text.trim() === "") code = "invalid-response";
+  // No text and the length limit reached: a reasoning model thought the answer length away. That is a setting to change
+  // (a longer answer), not a broken server.
+  if (!code && text.trim() === "") code = finishReason === "length" ? "no-answer" : "invalid-response";
 
   const structured = !code && isTriage ? parseTriageResult(text, loaded.urls) : null;
   await finish(row, {

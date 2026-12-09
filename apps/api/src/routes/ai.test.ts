@@ -474,6 +474,54 @@ describe.skipIf(!adminUrl)("AI routes", () => {
       expect(row).toMatchObject({ endpointScope: "private", externalAckHost: null, externalAckBy: null });
     });
 
+    it("ask for the confirmation for a hosted service known by name at once, whatever a resolver says (ADR 0055)", async () => {
+      // The name does not resolve here (the lookup of this file knows only its own hosts): for any other address that would
+      // be "not checked yet", saved without a confirmation. A hosted service is outside the network by what it is.
+      const open = await put({ baseUrl: "https://inference.hetzner.com/v1", model: "zai-org/GLM-5.3-Flash" });
+      expect(open.status).toBe(422);
+      expect(code(open)).toBe("external-not-acknowledged");
+      expect(open.json?.host).toBe("inference.hetzner.com");
+      const probeOpen = await call("POST", "/api/v1/ai/probe", {
+        body: { kind: "models", baseUrl: "https://inference.hetzner.com/v1", apiKey: "k".repeat(40) },
+      });
+      expect(code(probeOpen)).toBe("external-not-acknowledged");
+      // Refused before anything was stored: no key of a refused probe is left behind.
+      expect(await t.db.select().from(schema.aiProbe)).toHaveLength(0);
+
+      const before = (await audits("ai.external_acknowledged")).length;
+      const ok = await put({
+        baseUrl: "https://inference.hetzner.com/v1",
+        model: "zai-org/GLM-5.3-Flash",
+        apiKey: "k".repeat(40),
+        acknowledgeExternal: true,
+      });
+      expect(ok.status).toBe(200);
+      expect(ok.json).toMatchObject({
+        provider: "hetzner",
+        scope: "external",
+        externalAcknowledged: true,
+        hasApiKey: true,
+        model: "zai-org/GLM-5.3-Flash",
+      });
+      expect(JSON.stringify(ok.json)).not.toContain("kkkk");
+      const logged = await audits("ai.external_acknowledged");
+      expect(logged).toHaveLength(before + 1);
+      expect(logged.at(-1)?.data).toEqual({ host: "inference.hetzner.com" });
+      // The probe carries the confirmed host to the worker, which checks it again when it connects.
+      const probe = await call("POST", "/api/v1/ai/probe", {
+        body: { kind: "models", baseUrl: "https://inference.hetzner.com/v1", useStoredKey: true },
+      });
+      expect(probe.status).toBe(202);
+      const [row] = await t.db.select().from(schema.aiProbe).where(eq(schema.aiProbe.id, probe.json?.id));
+      expect(row).toMatchObject({ ackHost: "inference.hetzner.com", tempSecret: false });
+      // Plain http to it is refused like any other address outside the network; an address that only looks like it is not it.
+      expect(
+        (await put({ baseUrl: "http://inference.hetzner.com/v1", acknowledgeExternal: true })).status,
+      ).toBe(422);
+      const own = await put({ baseUrl: "https://llm.example.lan/v1" });
+      expect(own.json).toMatchObject({ provider: null, scope: "private" });
+    });
+
     it("keep their limits within bounds", async () => {
       for (const bad of [
         { maxTokens: 10 },

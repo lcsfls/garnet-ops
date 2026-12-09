@@ -2476,6 +2476,42 @@ export const de: Messages = {
     },
   },
   overview: {
+    ai: {
+      title: "KI-Triage",
+      description:
+        "Was Ihr Modell zu den offenen Befunden vorschlägt. Ein Vorschlag ändert nichts: Sie entscheiden.",
+      notConfiguredAdmin:
+        "Noch ist kein Modell verbunden. Mit Ihrem eigenen Modellserver oder einem gehosteten Dienst wie Hetzner Inference werden Befunde hier eingeordnet.",
+      notConfigured:
+        "KI-Triage ist für Ihre Organisation nicht eingerichtet. Ein Inhaber oder Administrator kann sie in den Einstellungen einrichten.",
+      disabledAdmin: "Ein Modell ist eingerichtet, und die KI-Triage ist ausgeschaltet.",
+      disabled: "Die KI-Triage ist ausgeschaltet.",
+      setUp: "KI-Triage einrichten",
+      coverage: "Kritisch und hoch mit Vorschlag",
+      coverageValue: "{triaged} von {open}",
+      likely: "Wahrscheinlich ausnutzbar",
+      unlikely: "Unwahrscheinlich ausnutzbar",
+      unknown: "Ausnutzbarkeit unbekannt",
+      columnFinding: "Befund",
+      columnSuggestion: "KI-Vorschlag",
+      columnSummary: "In den Worten des Modells",
+      exploitable: "Ausnutzbar: {value}",
+      reachable: "Erreichbar: {value}",
+      empty: "Noch hat kein offener Befund einen Vorschlag.",
+      notAsked:
+        "{count, plural, one {Zu # kritischen oder hohen Befund wurde noch nie gefragt.} other {Zu # kritischen und hohen Befunden wurde noch nie gefragt.}}",
+      triageNext: "Die nächsten {count} einordnen",
+      running: "Das Modell wird zu Befund {current} von {total} gefragt …",
+      runningHint: "Das läuft, solange die Seite offen ist.",
+      stop: "Nach diesem aufhören",
+      finished: "{done, plural, one {Zu # Befund gefragt.} other {Zu # Befunden gefragt.}}",
+      finishedFailed: "{failed, plural, one {# blieb ohne Antwort.} other {# blieben ohne Antwort.}}",
+      stoppedFailing: "Angehalten: Das Modell gab dreimal hintereinander keine Antwort. {reason}",
+      stopped: "Angehalten: {reason}",
+      modelLine: "Modell {model}",
+      hostedLine: "{provider}, Modell {model}",
+      open: "Vorschlag zu {id} öffnen",
+    },
     title: "Übersicht",
     description: "Was heute Aufmerksamkeit braucht, über alle Repositories.",
     criticalOpen: "Kritisch offen",
@@ -3485,6 +3521,17 @@ export const de: Messages = {
     fixableOnly: "Nur mit verfügbarem Fix",
     inImageOnly: "Nur Pakete in einem laufenden Image",
     notInImageOnly: "Nur Pakete, die in den laufenden Images nicht gefunden wurden",
+    triageOnly: {
+      likely: "KI-Vorschlag: wahrscheinlich ausnutzbar",
+      unlikely: "KI-Vorschlag: unwahrscheinlich ausnutzbar",
+      unknown: "KI-Vorschlag: Ausnutzbarkeit unbekannt",
+      none: "Noch kein KI-Vorschlag",
+    },
+    triageFilter: "KI-Vorschlag",
+    triageAny: "KI-Vorschlag: alle",
+    aiLikely: "KI: wahrscheinlich ausnutzbar",
+    aiUnlikely: "KI: unwahrscheinlich ausnutzbar",
+    aiUnknown: "KI: unbekannt",
     clearFilters: "Filter zurücksetzen",
     firstSeenRange: "Erstmals gefunden {range}",
     resolvedRange: "Behoben {range}",
@@ -4056,7 +4103,26 @@ export const de: Messages = {
     sectionName: "KI",
     settingsTitle: "KI-Triage",
     settingsDescription:
-      "Verbinden Sie Ihren eigenen Modellserver (vLLM, Ollama, LiteLLM, LM Studio oder alles, was die OpenAI-API spricht). Befunde werden dann mit diesem Modell besprochen.",
+      "Verbinden Sie Ihren eigenen Modellserver (vLLM, Ollama, LiteLLM, LM Studio oder alles, was die OpenAI-API spricht) oder einen gehosteten Dienst, mit dem Sie einen Vertrag haben. Befunde werden dann mit diesem Modell besprochen.",
+    provider: "Wo das Modell läuft",
+    providerOwn: "Eigener Server",
+    providerHetznerText:
+      "Modelle mit offenen Gewichten, von Hetzner gehostet und pro Token an Hetzner bezahlt, mit Ihrem eigenen Inference Token. GarnetOps enthält und verkauft nichts davon.",
+    providerHetznerStatement:
+      "Hetzner gibt an, dass Anfragen auf seinen Servern in Deutschland und Finnland verarbeitet werden und dass Prompts und Antworten weder gespeichert noch zum Training verwendet werden. Das ist Hetzners Angabe und Ihr Vertrag mit Hetzner; GarnetOps kann es nicht prüfen.",
+    providerAddress: "Adresse",
+    providerTokenLink: "Inference Token in der Hetzner Console erstellen",
+    providerDataLink: "Hetzner zum Datenschutz",
+    apiKeyHetzner: "Inference Token",
+    apiKeyHetznerHint:
+      "Aus der Hetzner Console (AI, Inference, Inference Tokens); dort wird er einmal gezeigt. Geben Sie ihm dort ein monatliches Ausgabenlimit. Hier verschlüsselt gespeichert und nie wieder angezeigt.",
+    modelHetznerHint:
+      "Klicken Sie auf Modelle laden (dafür wird der Token gebraucht) und wählen Sie eines. Embedding-Modelle fehlen: Sie können keine Frage beantworten.",
+    modelChoose: "Modell wählen",
+    maxTokensReasoning:
+      "Diese Modelle denken nach, bevor sie antworten, und das Nachdenken zählt zu dieser Länge. Unter etwa 2048 kann eine Antwort leer ausfallen.",
+    authHetznerNote:
+      "Hetzner gibt diese Antwort bei einem falschen Token und auch bei einem Modellnamen, den es nicht anbietet.",
     readOnly: "Nur Inhaber und Administratoren können die KI-Einstellungen ändern.",
     enabled: "KI-Triage einschalten",
     enabledHint: "Solange sie aus ist, wird nichts an das Modell gesendet, egal was sonst eingestellt ist.",
@@ -4197,8 +4263,12 @@ export const de: Messages = {
       auth: "Der Modellserver hat den API-Schlüssel abgelehnt.",
       modelNotFound: "Der Modellserver kennt dieses Modell nicht.",
       rateLimited: "Der Modellserver ist ausgelastet. Versuchen Sie es gleich noch einmal.",
+      quotaExceeded:
+        "Das Ausgabenlimit dieses Schlüssels ist aufgebraucht. Erhöhen Sie es beim Anbieter oder warten Sie auf den nächsten Monat.",
       httpError: "Der Modellserver meldet einen Fehler.",
       invalidResponse: "Die Antwort des Modellservers ließ sich nicht lesen.",
+      noAnswer:
+        "Das Modell hat die Antwortlänge verbraucht, bevor es etwas geschrieben hat. Erhöhen Sie „Längste Antwort“ unter Einstellungen, KI.",
       tooLarge: "Die Antwort war länger als erlaubt und wurde abgeschnitten.",
       interrupted: "Die Antwort wurde unterbrochen.",
       internal: "Etwas ist schiefgegangen.",

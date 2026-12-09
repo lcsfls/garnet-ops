@@ -56,8 +56,12 @@ export const AI_ERRORS = [
   "auth",
   "model-not-found",
   "rate-limited",
+  /** The provider's spending cap for the key is used up (ADR 0055): waiting a minute does not help. */
+  "quota-exceeded",
   "http-error",
   "invalid-response",
+  /** The answer length was used up before any text was written (a reasoning model's thinking counts towards it). */
+  "no-answer",
   "too-large",
   "interrupted",
   "internal",
@@ -339,6 +343,9 @@ export function buildMessages(input: {
 export const EXPLOITABILITY = ["likely", "unlikely", "unknown"] as const;
 export const REACHABLE = ["yes", "no", "unknown"] as const;
 export const CONFIDENCE = ["low", "medium", "high"] as const;
+/** The filter of lists by what the model suggested (ADR 0055): an exploitability, or `none` for findings without a suggestion. */
+export const TRIAGE_FILTERS = [...EXPLOITABILITY, "none"] as const;
+export type TriageFilter = (typeof TRIAGE_FILTERS)[number];
 
 const text = (max: number) =>
   z

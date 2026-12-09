@@ -1,4 +1,5 @@
 import { FINDING_STATES, SEVERITIES } from "@garnetops/core";
+import { TRIAGE_FILTERS } from "@garnetops/core/ai";
 import { IMAGE_FILTERS } from "@garnetops/core/image-presence";
 import { pageSizeSchema } from "@garnetops/core/pagination";
 import {
@@ -25,6 +26,7 @@ import {
 import { toPdf } from "../export/pdf.ts";
 import { toText } from "../export/txt.ts";
 import { toXlsx } from "../export/xlsx.ts";
+import { triageCondition, verdictsOf } from "../lib/ai-verdicts.ts";
 import { audit } from "../lib/audit.ts";
 import { type AppEnv, requireRole } from "../lib/context.ts";
 import { loadProposals } from "../lib/fix-proposals.ts";
@@ -83,6 +85,8 @@ export const findingFilters = z.object({
   fixable: z.enum(["1"]).optional(),
   /** The package is, or is not, in a running image built from the repository (ADR 0054). Findings without an answer are in neither. */
   image: z.enum(IMAGE_FILTERS).optional(),
+  /** What the model suggested about the finding (ADR 0055): an exploitability, or `none` for no finished suggestion. */
+  triage: z.enum(TRIAGE_FILTERS).optional(),
   q: z.string().trim().max(120).optional(),
   /** Calendar days, inclusive, in `tz`: first seen, or resolved, on these days (a day or week of the statistics). */
   firstSeenFrom: day.optional(),
@@ -172,6 +176,7 @@ export function findingWhere(viewer: Viewer, input: z.infer<typeof findingFilter
     input.kev ? eq(v.knownExploited, true) : undefined,
     input.fixable ? sql`jsonb_array_length(coalesce(${f.fixedIn}, '[]'::jsonb)) > 0` : undefined,
     image,
+    input.triage ? triageCondition(input.triage) : undefined,
     like ? or(ilike(f.packageName, like), ilike(f.vulnerabilityId, like)) : undefined,
     input.firstSeenFrom ? sql`${f.firstSeenAt} >= ${startOf(input.firstSeenFrom, input.tz)}` : undefined,
     input.firstSeenTo ? sql`${f.firstSeenAt} < ${endOf(input.firstSeenTo, input.tz)}` : undefined,
@@ -235,6 +240,8 @@ export const findingRoutes = new Hono<AppEnv>()
     ]);
     /** `image` (ADR 0054): whether the package is in a running image built from the repository; null without an answer. */
     const inImage = new Map((await presenceOf(presence, rows)).map((state, i) => [rows[i]?.id, state]));
+    /** `ai` (ADR 0055): the model's finished suggestion about the finding, or null. A suggestion, never a state. */
+    const suggested = await verdictsOf(rows.map((row) => row.id));
     return c.json(
       toPage(
         activeSpec,
@@ -243,7 +250,11 @@ export const findingRoutes = new Hono<AppEnv>()
         totalRow[0]?.n ?? 0,
         input.pageSize,
         Boolean(input.cursor),
-        ({ sortKeys: _keys, ...row }) => ({ ...row, image: inImage.get(row.id) ?? null }),
+        ({ sortKeys: _keys, ...row }) => ({
+          ...row,
+          image: inImage.get(row.id) ?? null,
+          ai: suggested.get(row.id) ?? null,
+        }),
       ),
     );
   })
@@ -309,6 +320,7 @@ export const findingRoutes = new Hono<AppEnv>()
         : input.image === "not-in"
           ? m.findings.notInImageOnly
           : null,
+      input.triage ? m.findings.triageOnly[input.triage] : null,
       input.q ? words(m.export.filterText, { text: input.q }) : null,
       input.scanId ? words(m.export.filterScan, { scan: input.scanId }) : null,
       input.firstSeenFrom || input.firstSeenTo

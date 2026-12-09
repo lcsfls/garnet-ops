@@ -2407,6 +2407,42 @@ export const en = {
     },
   },
   overview: {
+    ai: {
+      title: "AI triage",
+      description:
+        "What your model suggests about the open findings. A suggestion changes nothing: you decide.",
+      notConfiguredAdmin:
+        "No model is connected yet. With your own model server, or a hosted service such as Hetzner Inference, findings are triaged here.",
+      notConfigured:
+        "AI triage is not set up for your organisation. An owner or admin can set it up in the settings.",
+      disabledAdmin: "A model is configured, and AI triage is switched off.",
+      disabled: "AI triage is switched off.",
+      setUp: "Set up AI triage",
+      coverage: "Critical and high with a suggestion",
+      coverageValue: "{triaged} of {open}",
+      likely: "Likely exploitable",
+      unlikely: "Unlikely exploitable",
+      unknown: "Exploitability unknown",
+      columnFinding: "Finding",
+      columnSuggestion: "AI suggestion",
+      columnSummary: "In the model's words",
+      exploitable: "Exploitable: {value}",
+      reachable: "Reachable: {value}",
+      empty: "No open finding has a suggestion yet.",
+      notAsked:
+        "{count, plural, one {# critical or high finding was never asked about.} other {# critical and high findings were never asked about.}}",
+      triageNext: "Triage the next {count}",
+      running: "Asking the model about finding {current} of {total} …",
+      runningHint: "This runs while the page is open.",
+      stop: "Stop after this one",
+      finished: "{done, plural, one {# finding asked about.} other {# findings asked about.}}",
+      finishedFailed: "{failed, plural, one {# got no answer.} other {# got no answer.}}",
+      stoppedFailing: "Stopped: the model gave no answer three times in a row. {reason}",
+      stopped: "Stopped: {reason}",
+      modelLine: "Model {model}",
+      hostedLine: "{provider}, model {model}",
+      open: "Open the suggestion for {id}",
+    },
     title: "Overview",
     description: "What needs attention today, across all repositories.",
     criticalOpen: "Critical open",
@@ -3393,6 +3429,17 @@ export const en = {
     fixableOnly: "Fix available only",
     inImageOnly: "Only packages in a running image",
     notInImageOnly: "Only packages not found in the running images",
+    triageOnly: {
+      likely: "AI suggestion: likely exploitable",
+      unlikely: "AI suggestion: unlikely exploitable",
+      unknown: "AI suggestion: exploitability unknown",
+      none: "No AI suggestion yet",
+    },
+    triageFilter: "AI suggestion",
+    triageAny: "AI suggestion: any",
+    aiLikely: "AI: likely exploitable",
+    aiUnlikely: "AI: unlikely exploitable",
+    aiUnknown: "AI: unknown",
     clearFilters: "Clear filters",
     firstSeenRange: "First seen {range}",
     resolvedRange: "Resolved {range}",
@@ -3953,7 +4000,26 @@ export const en = {
     sectionName: "AI",
     settingsTitle: "AI triage",
     settingsDescription:
-      "Connect your own model server (vLLM, Ollama, LiteLLM, LM Studio or anything that speaks the OpenAI API). Findings are then discussed with that model.",
+      "Connect your own model server (vLLM, Ollama, LiteLLM, LM Studio or anything that speaks the OpenAI API), or a hosted service you have a contract with. Findings are then discussed with that model.",
+    provider: "Where the model runs",
+    providerOwn: "Your own server",
+    providerHetznerText:
+      "Open-weight models hosted by Hetzner, paid per token to Hetzner with your own Inference Token. GarnetOps includes and resells nothing.",
+    providerHetznerStatement:
+      "Hetzner states that requests are processed on its servers in Germany and Finland, and that prompts and answers are neither stored nor used for training. That is Hetzner's statement and your contract with Hetzner; GarnetOps cannot check it.",
+    providerAddress: "Address",
+    providerTokenLink: "Create an Inference Token in the Hetzner Console",
+    providerDataLink: "Hetzner on data protection",
+    apiKeyHetzner: "Inference Token",
+    apiKeyHetznerHint:
+      "From the Hetzner Console (AI, Inference, Inference Tokens), where it is shown once. Give it a monthly spending cap there. Stored encrypted here and never shown again.",
+    modelHetznerHint:
+      "Press Load models (it needs the token) and choose one. Embedding models are left out: they cannot answer a question.",
+    modelChoose: "Choose a model",
+    maxTokensReasoning:
+      "These models think before they answer, and the thinking counts towards this length. Below about 2048 an answer can come out empty.",
+    authHetznerNote:
+      "Hetzner gives this answer for a wrong token, and also for a model name it does not offer.",
     readOnly: "Only owners and admins can change the AI settings.",
     enabled: "Switch AI triage on",
     enabledHint: "While it is off, nothing is sent to the model, whatever else is configured.",
@@ -4092,8 +4158,12 @@ export const en = {
       auth: "The model server refused the API key.",
       modelNotFound: "The model server does not know this model.",
       rateLimited: "The model server is busy. Try again in a moment.",
+      quotaExceeded:
+        "The spending cap of this key is used up. Raise it at the provider, or wait for the next month.",
       httpError: "The model server reported an error.",
       invalidResponse: "The model server's answer could not be read.",
+      noAnswer:
+        "The model used up the answer length before it wrote anything. Raise “Longest answer” in Settings, AI.",
       tooLarge: "The answer was longer than the limit and was cut off.",
       interrupted: "The answer was interrupted.",
       internal: "Something went wrong.",

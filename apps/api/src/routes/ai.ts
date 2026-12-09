@@ -15,8 +15,9 @@ import {
   endpointHost,
   normalizeBaseUrl,
 } from "@garnetops/core/ai-endpoint";
+import { isProviderHost, providerOf } from "@garnetops/core/ai-providers";
 import { seal } from "@garnetops/core/vault";
-import { schema, type Viewer, visibleRepository } from "@garnetops/db";
+import { activeRepository, schema, type Viewer, visibleRepository } from "@garnetops/db";
 import { and, count, desc, eq, inArray, sql } from "drizzle-orm";
 import { Hono } from "hono";
 import { streamSSE } from "hono/streaming";
@@ -24,6 +25,7 @@ import { z } from "zod";
 import { boss, db, pool, QUEUES } from "../db.ts";
 import { vaultPublicKey } from "../env.ts";
 import { aiBus } from "../lib/ai-bus.ts";
+import { exploitabilityOf, hasTriage, verdictOf } from "../lib/ai-verdicts.ts";
 import { audit } from "../lib/audit.ts";
 import { type Actor, type AppEnv, requireRole } from "../lib/context.ts";
 import { notFound, ProblemError } from "../lib/problem.ts";
@@ -74,6 +76,26 @@ async function checkEndpoint(value: string, acknowledged: (host: string) => bool
   const baseUrl = normalizeBaseUrl(value);
   const url = new URL(baseUrl);
   const host = endpointHost(baseUrl);
+  const notAcknowledged = () =>
+    new ProblemError(
+      422,
+      "external-not-acknowledged",
+      "This address is outside your network. Confirm that finding data may be sent there",
+      undefined,
+      {
+        host,
+        errors: [{ path: "acknowledgeExternal", message: "Confirm that finding data may be sent there" }],
+      },
+    );
+  // A hosted service known by name (ADR 0055) is outside the network whatever a resolver here says or fails to say: the
+  // confirmation is asked for at once, not when the worker first connects.
+  if (providerOf(baseUrl)) {
+    if (!acknowledged(host)) throw notAcknowledged();
+    return { baseUrl, host, scope: "external" };
+  }
+  // The same host over plain http or another port is not the preset, and it is still outside the network.
+  if (isProviderHost(url.hostname) && url.protocol !== "https:")
+    throw invalid("baseUrl", "An address outside your network needs https://");
   const name = url.hostname.replace(/^\[|\]$/g, "");
   let addresses: string[] = [];
   if (isIP(name)) addresses = [name];
@@ -90,18 +112,7 @@ async function checkEndpoint(value: string, acknowledged: (host: string) => bool
   // cannot place is left to the worker, which decides on every connection.
   if (!decision.ok && decision.error === "insecure-private") return { baseUrl, host, scope: "unknown" };
   if (!decision.ok) {
-    if (decision.error === "external-not-acknowledged") {
-      throw new ProblemError(
-        422,
-        "external-not-acknowledged",
-        "This address is outside your network. Confirm that finding data may be sent there",
-        undefined,
-        {
-          host,
-          errors: [{ path: "acknowledgeExternal", message: "Confirm that finding data may be sent there" }],
-        },
-      );
-    }
+    if (decision.error === "external-not-acknowledged") throw notAcknowledged();
     if (decision.error === "insecure-external")
       throw invalid("baseUrl", "An address outside your network needs https://");
     throw invalid("baseUrl", "This address is not allowed (loopback, link-local, metadata or reserved)");
@@ -126,6 +137,8 @@ function settingsView(row: Settings | null) {
     configured: true as const,
     enabled: row.enabled,
     baseUrl: row.baseUrl,
+    /** The hosted service behind the address when it is one known by name (ADR 0055), else null: the customer's own server. */
+    provider: providerOf(row.baseUrl),
     model: row.model,
     hasApiKey: row.apiKeySecretId !== null,
     maxTokens: row.maxTokens,
@@ -147,6 +160,7 @@ function availability(row: Settings | null) {
   return {
     state: "ready" as const,
     model: row.model,
+    provider: providerOf(row.baseUrl),
     scope: row.endpointScope,
     insecureTransport: row.baseUrl.startsWith("http:"),
   };
@@ -353,6 +367,9 @@ async function sealKey(organizationId: string, userId: string, plain: string): P
 }
 
 const openStreams = new Map<string, number>();
+/** How many findings the summary names to ask about next, and how many suggestions it shows. */
+const SUMMARY_NEXT = 20;
+const SUMMARY_LATEST = 5;
 
 /**
  * AI triage (ADR 0013). The API never calls the model and never sees the API key again after
@@ -533,6 +550,90 @@ export const aiRoutes = new Hono<AppEnv>()
       .limit(1);
     if (!row) throw notFound("Probe");
     return c.json(row);
+  })
+
+  /* ----------------------------- across findings ----------------------------- */
+  /**
+   * AI triage at a glance (ADR 0055), for the overview and for lists: whether a model can be asked, how many of the open
+   * critical and high findings have a finished suggestion, what the suggestions say, the newest of them, and the findings
+   * nobody asked about yet. Read by everyone who sees findings, within the repositories they see. Suggestions only: nothing
+   * here is a state of a finding.
+   */
+  .get("/summary", async (c) => {
+    const actor = c.get("actor");
+    const f = s.finding;
+    const open = and(
+      eq(f.organizationId, actor.organizationId),
+      visibleRepository(f.repositoryId, actor),
+      activeRepository(f.repositoryId),
+      eq(f.state, "open"),
+    );
+    const serious = inArray(f.severity, ["critical", "high"]);
+    const verdict = exploitabilityOf(f.id);
+    const [settings, counts, next, latest] = await Promise.all([
+      loadSettings(actor.organizationId),
+      db
+        .select({
+          serious: sql<number>`count(*) filter (where ${serious})::int`,
+          seriousTriaged: sql<number>`count(*) filter (where ${serious} and ${verdict} is not null)::int`,
+          notAsked: sql<number>`count(*) filter (where ${serious} and not ${hasTriage(f.id)})::int`,
+          likely: sql<number>`count(*) filter (where ${verdict} = 'likely')::int`,
+          unlikely: sql<number>`count(*) filter (where ${verdict} = 'unlikely')::int`,
+          unknown: sql<number>`count(*) filter (where ${verdict} is not null and ${verdict} not in ('likely', 'unlikely'))::int`,
+        })
+        .from(f)
+        .where(open),
+      // Whom to ask about next: the worst first, known exploited before the rest.
+      db
+        .select({ id: f.id })
+        .from(f)
+        .innerJoin(s.vulnerability, eq(s.vulnerability.id, f.vulnerabilityId))
+        .where(and(open, serious, sql`not ${hasTriage(f.id)}`))
+        .orderBy(desc(f.severityRank), desc(s.vulnerability.knownExploited), desc(f.lastSeenAt), f.id)
+        .limit(SUMMARY_NEXT),
+      db
+        .select({
+          findingId: f.id,
+          vulnerabilityId: f.vulnerabilityId,
+          severity: f.severity,
+          packageName: f.packageName,
+          packageVersion: f.packageVersion,
+          repositoryId: f.repositoryId,
+          repositoryName: s.repository.name,
+          structured: msg.structured,
+          at: msg.createdAt,
+        })
+        .from(msg)
+        .innerJoin(s.chatThread, eq(s.chatThread.id, msg.threadId))
+        .innerJoin(f, eq(f.id, s.chatThread.findingId))
+        .innerJoin(s.repository, eq(s.repository.id, f.repositoryId))
+        .where(
+          and(open, eq(msg.kind, "triage"), eq(msg.status, "complete"), sql`${msg.structured} is not null`),
+        )
+        // What the model thinks can be exploited comes first, then the worst, then the newest.
+        .orderBy(
+          sql`(${msg.structured}->>'exploitability' = 'likely') desc`,
+          desc(f.severityRank),
+          desc(msg.createdAt),
+        )
+        .limit(SUMMARY_LATEST),
+    ]);
+    const available = availability(settings);
+    const n = counts[0];
+    return c.json({
+      ...available,
+      canAsk: available.state === "ready" && actor.role !== "viewer",
+      serious: { open: n?.serious ?? 0, triaged: n?.seriousTriaged ?? 0, notAsked: n?.notAsked ?? 0 },
+      verdicts: { likely: n?.likely ?? 0, unlikely: n?.unlikely ?? 0, unknown: n?.unknown ?? 0 },
+      next: next.map((row) => row.id),
+      latest: latest.flatMap(({ structured, ...row }) => {
+        const suggestion = verdictOf(structured);
+        const summary = (structured as { summary?: unknown } | null)?.summary;
+        return suggestion
+          ? [{ ...row, ...suggestion, summary: typeof summary === "string" ? summary.slice(0, 240) : "" }]
+          : [];
+      }),
+    });
   })
 
   /* ------------------------------ conversations ------------------------------ */

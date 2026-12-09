@@ -9,6 +9,7 @@
   import Tile from "../Tile.svelte";
   import TrendChart from "../TrendChart.svelte";
   import Activity from "./Activity.svelte";
+  import AiTriage from "./AiTriage.svelte";
   import FixFirst from "./FixFirst.svelte";
   import HeroBanner from "./HeroBanner.svelte";
   import VulnerabilityData from "./VulnerabilityData.svelte";
@@ -76,6 +77,7 @@
   <div class="grid items-start gap-4 @wide:grid-cols-[minmax(0,2fr)_minmax(0,1fr)] @xwide:grid-cols-[minmax(0,5fr)_minmax(0,3fr)]">
     <div class="grid min-w-0 content-start gap-4">
       <FixFirst items={data.remedies} summary={data.remedySummary} />
+      <AiTriage {admin} />
       <Card>
         <CardHeader title={t("overview.trendTitle")} description={t("overview.trendDescription")} />
         <div class="px-5 pb-4">

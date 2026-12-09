@@ -1,6 +1,7 @@
 /** Response shapes of /api/v1, as the API routes return them (apps/api/src/routes). */
 import type { FindingState, ScanState, Severity } from "@garnetops/core";
 import type { AiError, TriageResult } from "@garnetops/core/ai";
+import type { AiProvider } from "@garnetops/core/ai-providers";
 import type { Grade, GradeRule } from "@garnetops/core/grades";
 import type { ImagePresence, PresenceCaveat, PresenceUnknown } from "@garnetops/core/image-presence";
 import type { TrendSeverity } from "./trend.ts";
@@ -202,6 +203,8 @@ export interface FindingRow {
   lastSeenAt: string;
   /** Whether the package is in a running image built from the repository (ADR 0054); null without an answer. */
   image: ImagePresence | null;
+  /** The model's finished suggestion about the finding (ADR 0055), or null. A suggestion, never a state. */
+  ai: AiVerdict | null;
 }
 
 export interface FindingDetail {
@@ -446,6 +449,8 @@ export type AiSettings =
       configured: true;
       enabled: boolean;
       baseUrl: string;
+      /** The hosted service behind the address when it is one known by name (ADR 0055). */
+      provider: AiProvider | null;
       model: string;
       hasApiKey: boolean;
       maxTokens: number;
@@ -472,6 +477,41 @@ export interface AiProbe {
   } | null;
 }
 
+/** `GET /ai/summary` (ADR 0055): AI triage at a glance, for the overview and for lists. */
+export interface AiSummary {
+  state: "not-configured" | "disabled" | "ready";
+  model?: string;
+  /** The hosted service behind the model when it is one known by name, else null: the customer's own server. */
+  provider?: AiProvider | null;
+  scope?: AiScope;
+  insecureTransport?: boolean;
+  canAsk: boolean;
+  /** Open critical and high findings: all, with a finished suggestion, and never asked about. */
+  serious: { open: number; triaged: number; notAsked: number };
+  verdicts: { likely: number; unlikely: number; unknown: number };
+  /** Findings to ask about next, the worst first. */
+  next: string[];
+  latest: (AiVerdict & {
+    findingId: string;
+    vulnerabilityId: string;
+    severity: Severity;
+    packageName: string;
+    packageVersion: string;
+    repositoryId: string;
+    repositoryName: string;
+    /** The start of the model's own summary: text, never markup. */
+    summary: string;
+    at: string;
+  })[];
+}
+
+/** What the model suggested about a finding, as lists show it. */
+export interface AiVerdict {
+  exploitability: "likely" | "unlikely" | "unknown";
+  reachable: "yes" | "no" | "unknown";
+  confidence: "low" | "medium" | "high";
+}
+
 export type AiMessageStatus = "pending" | "streaming" | "complete" | "stopped" | "failed";
 
 export interface AiMessage {
@@ -496,6 +536,7 @@ export interface AiMessage {
 export interface AiThread {
   state: "not-configured" | "disabled" | "ready";
   model?: string;
+  provider?: AiProvider | null;
   scope?: AiScope;
   insecureTransport?: boolean;
   canAsk: boolean;

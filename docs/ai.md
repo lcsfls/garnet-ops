@@ -1,7 +1,8 @@
 # AI triage
 
 GarnetOps can discuss every finding with **your own model**: vLLM, Ollama, LiteLLM, LM Studio
-or anything else that speaks the OpenAI API. The first answer is a short, structured triage
+or anything else that speaks the OpenAI API, or with a hosted service you have a contract with
+([Hetzner Inference](#hetzner-inference) is a preset). The first answer is a short, structured triage
 (is it exploitable, is it probably reachable, what to do); after that you can ask follow-up
 questions. Design and threat model: ADR 0013.
 
@@ -53,6 +54,35 @@ For Ollama the model name is the one `ollama list` shows; on another machine set
 
 Code models from about 14 B parameters triage reliably. Smaller ones explain well and judge
 reachability poorly. Reasoning models work: their `<think>` blocks are hidden.
+
+### Hetzner Inference
+
+If you run no model yourself: Hetzner hosts open-weight models in its data centres in Germany and Finland behind the same
+kind of API, paid per token (ADR 0055). In **Settings → AI**, choose **Hetzner Inference** under **Where the model runs**:
+
+1. Create an **Inference Token** in the Hetzner Console (AI → Inference → Inference Tokens; the form links there). It is
+   shown once. Give it a monthly spending cap there.
+2. Paste the token, press **Load models** and choose one. The list shows the chat models, each once; embedding models are
+   left out because they cannot answer.
+3. Tick the confirmation: this address is outside your network, and the finding data listed under
+   [What is sent to the model](#what-is-sent-to-the-model) goes to Hetzner. The warning "Findings leave your network" then
+   stays on the settings, in every conversation and on the overview.
+4. **Test connection**, switch AI triage on, **Save**.
+
+What is different from your own server:
+
+- **You are Hetzner's customer, GarnetOps is not involved.** The token and the bill are yours. GarnetOps includes no key and
+  resells nothing. Hetzner states that requests are processed on its servers in the EU and that prompts and answers are
+  neither stored nor used for training; that is Hetzner's statement, not something GarnetOps can check. Ask Hetzner for a
+  data processing agreement if you need one.
+- **Its models think before they answer**, and the thinking counts towards the longest answer. GarnetOps asks for the least
+  thinking and the form proposes 4096 tokens. If an answer still comes out empty, the conversation says "The model used up the
+  answer length before it wrote anything": raise **Longest answer**.
+- **"The spending cap of this key is used up"** means what it says: raise the cap in the Hetzner Console or wait for the next
+  month. Trying again does not help.
+- Hetzner answers "refused the key" for a wrong token and also for a model name it no longer offers. Load the models again.
+
+Typing `https://inference.hetzner.com/v1` into the address field is the same as choosing the preset.
 
 ### Where the model may run
 
@@ -157,6 +187,22 @@ listed under Notes in the details, with your name, and in the audit log).
   only `http(s)` links work; each link shows its host.
 - If the model is off, unreachable or too slow the panel says so; owners and admins get a
   link to **Settings → AI**, everyone else a notice to ask them.
+
+## On the overview and in the list
+
+The **AI triage** card on the overview shows whether a model is connected, how many of the open critical and high findings
+have a suggestion, how many suggestions say likely, unlikely or unknown, and the newest suggestions in the model's own words.
+The numbers lead to the findings behind them.
+
+**Triage the next N** asks the model about the findings nobody asked about yet, the worst first, at most 10 per click and one
+at a time. It is the same request as **Triage with AI** on a finding, so the limits below it are the same, each request is in
+the audit log, and it runs only while the page is open. After three answers in a row without a result it stops and says why.
+With a hosted model every answer costs what the provider charges.
+
+On **Findings**, a row with a suggestion says so ("AI: likely exploitable"), and the **AI suggestion** filter shows the findings
+by suggestion or those without one; it also applies to the counts and the export.
+
+A suggestion is never a state: it changes no finding, severity, grade or gate, and "unlikely" is a reason to look, not to close.
 
 ## Fix proposals
 

@@ -1,4 +1,5 @@
 <script lang="ts" module>
+  import { AI_PROVIDERS, type AiProvider, chatModelsOf, providerOf } from "@garnetops/core/ai-providers";
   import type { AiSettings } from "../../../types.ts";
 
   export type Configured = Extract<AiSettings, { configured: true }>;
@@ -35,8 +36,10 @@
   import Button from "../../ui/Button.svelte";
   import Checkbox from "../../ui/Checkbox.svelte";
   import ConfirmDialog from "../../ui/ConfirmDialog.svelte";
+  import Segmented from "../../Segmented.svelte";
   import Field from "../../ui/Field.svelte";
   import FormRow from "../../ui/FormRow.svelte";
+  import Select from "../../ui/Select.svelte";
 
   let { stored, me }: { stored: Configured | null; me: Me } = $props();
 
@@ -46,6 +49,8 @@
   const initial = untrack(() => stored);
   let enabled = $state(initial?.enabled ?? false);
   let baseUrl = $state(initial?.baseUrl ?? "");
+  /** A hosted service known by name (ADR 0055), or the customer's own server. The address says which. */
+  const provider = $derived<AiProvider | null>(providerOf(baseUrl));
   let model = $state(initial?.model ?? "");
   let apiKey = $state("");
   let clearKey = $state(false);
@@ -64,6 +69,23 @@
   let removing = $state(false);
 
   const host = $derived(hostOf(baseUrl));
+  /** What the person can choose from: a provider's list without embedding models and second names. */
+  const choices = $derived(chatModelsOf(provider, models ?? []));
+
+  /** Switches between the customer's own server and a provider's preset. */
+  function chooseProvider(next: AiProvider | "own") {
+    if (next === "own") {
+      if (provider) changeBaseUrl("");
+      return;
+    }
+    const preset = AI_PROVIDERS[next];
+    changeBaseUrl(preset.baseUrl);
+    // Known without asking a server: a hosted service is outside the network.
+    needsAck = true;
+    models = null;
+    probeNote = null;
+    if (Number(maxTokens) === DEFAULTS.maxTokens) maxTokens = String(preset.maxTokens);
+  }
   const typedHttp = $derived(baseUrl.trim().toLowerCase().startsWith("http://"));
   const scope = $derived(stored && stored.baseUrl === baseUrl.trim().replace(/\/+$/, "") ? stored.scope : null);
 
@@ -185,12 +207,15 @@
       }
       if (!r?.ok) {
         const reason = t(`ai.error.${camel(r?.error ?? "internal")}` as MessageKey);
-        probeNote = { tone: "error", text: t("ai.testFailed", { reason }) };
+        const note = provider === "hetzner" && r?.error === "auth" ? ` ${t("ai.authHetznerNote")}` : "";
+        probeNote = { tone: "error", text: `${t("ai.testFailed", { reason })}${note}` };
         return;
       }
       if (result.kind === "models") {
-        const list = r.models ?? [];
-        models = list;
+        models = r.models ?? [];
+        const list = chatModelsOf(provider, models);
+        // A provider's list is short and exact: the first model is a choice, not a guess.
+        if (provider && list.length > 0 && !list.includes(model)) model = list[0] as string;
         probeNote = { tone: "info", text: t("ai.modelsLoaded", { count: list.length }) };
       } else {
         probeNote = {
@@ -238,19 +263,49 @@
       <p class="ml-[26px] text-sm text-muted-foreground">{t("ai.enabledHint")}</p>
     </div>
 
-    <div class="grid gap-1.5">
-      <Field
-        label={t("ai.baseUrl")}
-        hint={t("ai.baseUrlHint")}
-        error={fieldErrors.baseUrl}
-        name="baseUrl"
-        bind:value={() => baseUrl, changeBaseUrl}
-        required
-        autocomplete="off"
-        spellcheck={false}
-        placeholder="https://llm.example.lan/v1"
-        class="font-mono text-sm"
+    <div>
+      <Segmented
+        label={t("ai.provider")}
+        value={provider ?? "own"}
+        options={[
+          { value: "own", label: t("ai.providerOwn") },
+          { value: "hetzner", label: AI_PROVIDERS.hetzner.name },
+        ]}
+        onChange={chooseProvider}
       />
+    </div>
+
+    <div class="grid gap-1.5">
+      {#if provider}
+        {@const preset = AI_PROVIDERS[provider]}
+        <div class="grid gap-1.5 text-sm" data-testid="ai-provider">
+          <p>{t("ai.providerHetznerText")}</p>
+          <p>
+            <span class="text-muted-foreground">{t("ai.providerAddress")}</span>
+            <span class="font-mono break-all">{preset.baseUrl}</span>
+          </p>
+          <p class="flex flex-wrap gap-x-4 gap-y-1">
+            <a class="link" href={preset.tokenUrl} target="_blank" rel="noopener noreferrer">{t("ai.providerTokenLink")}</a>
+            <a class="link" href={preset.dataProtectionUrl} target="_blank" rel="noopener noreferrer"
+              >{t("ai.providerDataLink")}</a
+            >
+          </p>
+          {#if fieldErrors.baseUrl}<p role="alert" class="text-critical">{fieldErrors.baseUrl}</p>{/if}
+        </div>
+      {:else}
+        <Field
+          label={t("ai.baseUrl")}
+          hint={t("ai.baseUrlHint")}
+          error={fieldErrors.baseUrl}
+          name="baseUrl"
+          bind:value={() => baseUrl, changeBaseUrl}
+          required
+          autocomplete="off"
+          spellcheck={false}
+          placeholder="https://llm.example.lan/v1"
+          class="font-mono text-sm"
+        />
+      {/if}
       {#if typedHttp && !external}<Alert tone="info">{t("ai.insecureNote")}</Alert>{/if}
       {#if scope}
         <p class="text-sm text-muted-foreground">
@@ -268,6 +323,7 @@
           {t("ai.externalTitle")}
         </p>
         <p class="text-sm">{t("ai.externalText", { host: host || "…" })}</p>
+        {#if provider === "hetzner"}<p class="text-sm">{t("ai.providerHetznerStatement")}</p>{/if}
         <label class="flex items-start gap-2.5">
           <Checkbox class="mt-1" bind:checked={acknowledge} />
           <span>{t("ai.externalAck", { host: host || "…" })}</span>
@@ -285,35 +341,55 @@
         {t("ai.model")}
       </label>
       <div class="flex flex-wrap gap-2">
-        <input
-          id="ai-model"
-          name="model"
-          list="ai-models"
-          bind:value={model}
-          autocomplete="off"
-          spellcheck={false}
-          aria-describedby="ai-model-hint"
-          aria-invalid={fieldErrors.model ? true : undefined}
-          class="h-10 min-w-0 flex-[1_1_14rem] rounded-md border border-control bg-card px-3 font-mono text-sm shadow-xs aria-invalid:border-critical"
-        />
-        <datalist id="ai-models">
-          {#each models ?? [] as name (name)}
-            <option value={name}></option>
-          {/each}
-        </datalist>
+        {#if provider && choices.length > 0}
+          <!-- A provider's list is exact, so it is a list to choose from, not a name to type. -->
+          <Select
+            id="ai-model"
+            name="model"
+            bind:value={model}
+            aria-describedby="ai-model-hint"
+            class="min-w-0 flex-[1_1_14rem] font-mono text-sm"
+          >
+            {#if !choices.includes(model)}<option value={model}>{model || t("ai.modelChoose")}</option>{/if}
+            {#each choices as name (name)}
+              <option value={name}>{name}</option>
+            {/each}
+          </Select>
+        {:else}
+          <input
+            id="ai-model"
+            name="model"
+            list="ai-models"
+            bind:value={model}
+            autocomplete="off"
+            spellcheck={false}
+            aria-describedby="ai-model-hint"
+            aria-invalid={fieldErrors.model ? true : undefined}
+            class="h-10 min-w-0 flex-[1_1_14rem] rounded-md border border-control bg-card px-3 font-mono text-sm shadow-xs aria-invalid:border-critical"
+          />
+          <datalist id="ai-models">
+            {#each choices as name (name)}
+              <option value={name}></option>
+            {/each}
+          </datalist>
+        {/if}
         <Button variant="secondary" disabled={probeBusy || baseUrl.trim() === ""} onclick={() => probe.mutate("models")}>
           {probe.isPending && probe.variables === "models" ? t("ai.loadingModels") : t("ai.loadModels")}
         </Button>
       </div>
       <p id="ai-model-hint" class="text-sm text-muted-foreground">
-        {fieldErrors.model ?? t("ai.modelHint")}
+        {fieldErrors.model ?? (provider ? t("ai.modelHetznerHint") : t("ai.modelHint"))}
       </p>
     </div>
 
     <div class="grid gap-1.5">
       <Field
-        label={t("ai.apiKey")}
-        hint={stored?.hasApiKey && !clearKey ? t("ai.apiKeyStored") : t("ai.apiKeyHint")}
+        label={provider ? t("ai.apiKeyHetzner") : t("ai.apiKey")}
+        hint={stored?.hasApiKey && !clearKey
+          ? t("ai.apiKeyStored")
+          : provider
+            ? t("ai.apiKeyHetznerHint")
+            : t("ai.apiKeyHint")}
         name="apiKey"
         type="password"
         bind:value={apiKey}
@@ -331,7 +407,7 @@
     <FormRow columns={2} from="md">
       <Field
         label={t("ai.maxTokens")}
-        hint={t("ai.maxTokensHint")}
+        hint={provider ? `${t("ai.maxTokensHint")} ${t("ai.maxTokensReasoning")}` : t("ai.maxTokensHint")}
         type="number"
         min={64}
         max={8192}

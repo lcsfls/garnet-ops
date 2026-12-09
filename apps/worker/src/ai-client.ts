@@ -21,6 +21,7 @@ import { isIP } from "node:net";
 import { networkInterfaces } from "node:os";
 import { AI_LIMITS, type AiError, looksLikeSse, parseChatChunk, SseParser } from "@garnetops/core/ai";
 import { decideEndpoint, endpointHost } from "@garnetops/core/ai-endpoint";
+import { type AiProvider, providerOf, providerRequestExtras } from "@garnetops/core/ai-providers";
 
 /** A failure with a short code that is safe to store and show. */
 export class ModelError extends Error {
@@ -210,13 +211,42 @@ export async function connect(target: ModelTarget, options: RequestOptions): Pro
 }
 
 /** A status that is not 2xx becomes a short code; the body is discarded unread. */
-export function statusError(status: number, res: IncomingMessage): ModelError | null {
+/**
+ * `provider` is the hosted service behind the address, if it is one known by name (ADR 0055). Such a service answers 429 for
+ * two things: too many requests (with a `Retry-After` header) and a spending cap that is used up (without one). The body is
+ * never read to tell them apart.
+ */
+export function statusError(
+  status: number,
+  res: IncomingMessage,
+  provider: AiProvider | null = null,
+): ModelError | null {
   if (status >= 200 && status < 300) return null;
   res.resume();
   if (status === 401 || status === 403) return new ModelError("auth", status);
   if (status === 404) return new ModelError("model-not-found", status);
-  if (status === 429) return new ModelError("rate-limited", status);
+  if (status === 429) {
+    return new ModelError(
+      provider && res.headers["retry-after"] === undefined ? "quota-exceeded" : "rate-limited",
+      status,
+    );
+  }
   return new ModelError("http-error", status);
+}
+
+/**
+ * The body of a chat completion request. A provider known by name gets the fields its models need (ADR 0055); every other
+ * server gets the plain request, because it may refuse a field it does not know.
+ */
+export function chatBody(baseUrl: string, request: ChatRequest, stream: boolean): Record<string, unknown> {
+  return {
+    model: request.model,
+    messages: request.messages,
+    stream,
+    max_tokens: request.maxTokens,
+    temperature: request.temperature,
+    ...providerRequestExtras(providerOf(baseUrl)),
+  };
 }
 
 /** Reads at most `max` bytes of a response as text; more is an error, not a truncation. */
@@ -285,19 +315,13 @@ export async function streamChat(
   const connection = await connect(target, {
     method: "POST",
     path: "/chat/completions",
-    body: {
-      model: request.model,
-      messages: request.messages,
-      stream: true,
-      max_tokens: request.maxTokens,
-      temperature: request.temperature,
-    },
+    body: chatBody(target.baseUrl, request, true),
     firstByteMs: limits.totalMs,
     signal,
   });
   onConnected?.(connection.scope);
   const { req, res } = connection;
-  const failed = statusError(res.statusCode ?? 0, res);
+  const failed = statusError(res.statusCode ?? 0, res, providerOf(target.baseUrl));
   if (failed) {
     req.destroy();
     throw failed;
@@ -427,7 +451,7 @@ export async function listModels(
 ): Promise<{ models: string[]; scope: "private" | "external" }> {
   const { req, res, scope } = await connect(target, { method: "GET", path: "/models", firstByteMs: totalMs });
   try {
-    const failed = statusError(res.statusCode ?? 0, res);
+    const failed = statusError(res.statusCode ?? 0, res, providerOf(target.baseUrl));
     if (failed) throw failed;
     const body = await readLimited(res, 1024 * 1024, totalMs);
     let json: unknown;
@@ -466,18 +490,21 @@ export async function testCompletion(
   const connection = await connect(target, {
     method: "POST",
     path: "/chat/completions",
-    body: {
-      model,
-      messages: [{ role: "user", content: "Reply with the single word: ok" }],
-      stream: false,
-      max_tokens: 16,
-      temperature: 0,
-    },
+    body: chatBody(
+      target.baseUrl,
+      {
+        model,
+        messages: [{ role: "user", content: "Reply with the single word: ok" }],
+        maxTokens: 16,
+        temperature: 0,
+      },
+      false,
+    ),
     firstByteMs: totalMs,
   });
   const { req, res } = connection;
   try {
-    const failed = statusError(res.statusCode ?? 0, res);
+    const failed = statusError(res.statusCode ?? 0, res, providerOf(target.baseUrl));
     if (failed) throw failed;
     const body = await readLimited(res, 256 * 1024, totalMs);
     // Any well-formed answer proves the model is there. A reasoning model may spend the few tokens

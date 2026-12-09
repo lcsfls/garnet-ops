@@ -19,6 +19,7 @@
     "./certificates": "./src/certificates.ts",
     "./ai": "./src/ai.ts",
     "./ai-endpoint": "./src/ai-endpoint.ts",
+    "./ai-providers": "./src/ai-providers.ts",
     "./versions": "./src/versions.ts",
     "./remedies": "./src/remedies.ts",
     "./manifests": "./src/manifests.ts",

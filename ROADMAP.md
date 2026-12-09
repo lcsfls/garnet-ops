@@ -180,6 +180,11 @@ Goal: every finding can be discussed with the customer's own model, safely.
 - [x] Structured triage result (reachable yes/no/unknown, confidence, fix
       suggestion) stored separately from the chat and always labelled as AI;
       a human can take it over as a note
+- [x] A hosted model as a preset (Hetzner Inference, EU): model list, model choice, sealed token, the confirmation asked for
+      at once (ADR 0055)
+- [x] AI triage on the overview and in the findings list: coverage, what the suggestions say, the newest of them, asking
+      about the next findings, a filter by suggestion (ADR 0055). Still open: asking in the background; the suggestion on the
+      situation page and the package list
 - [~] Fix pull requests: done: a separate write credential per repository (sealed, opened only by
       the worker), opt-in by owners and admins with step-up, human review always: nothing is
       merged, approved or pushed to the default branch (ADR 0014, `docs/fix-prs.md`); or in the

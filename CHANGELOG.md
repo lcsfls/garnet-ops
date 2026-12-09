@@ -8,6 +8,23 @@ Security-relevant changes are listed under **Security** in every release.
 
 ## [Unreleased]
 
+### Added
+
+- **Hetzner Inference as a model for AI triage** ([docs/ai.md](docs/ai.md), ADR 0055): in Settings → AI, choose Hetzner
+  Inference instead of typing an address, paste your Inference Token, load the models and choose one. It is a hosted service
+  outside your network, so the confirmation that finding data may be sent there is asked for at once and the warning stays
+  visible. GarnetOps asks its reasoning models for the least thinking and proposes a longer answer, and names two cases that
+  read as errors before: an answer length used up before anything was written, and a used-up spending cap.
+- **AI triage on the overview and in the findings list** (ADR 0055): a card on the overview shows whether a model is connected,
+  how many open critical and high findings have a suggestion, what the suggestions say and the newest of them, and asks about
+  the next findings in one click (at most 10, one at a time, while the page is open). Each finding in the list carries its
+  suggestion in words, with a filter by suggestion. A suggestion changes no finding, grade or gate.
+
+### Changed
+
+- AI settings: an address outside your network that this server cannot resolve was stored as "not checked yet". For a hosted
+  service known by name the confirmation is now required before it is stored.
+
 ## [0.1.11] - 2026-11-18
 <!-- title: The situation per vulnerability, an inventory, and what is in the image -->
 

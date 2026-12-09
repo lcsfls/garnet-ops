@@ -4,6 +4,7 @@
  * Invalid values fall back to the default instead of breaking the page.
  */
 import { DEFAULT_PAGE_SIZE, FINDING_STATES, PAGE_SIZES, SEVERITIES } from "@garnetops/core";
+import { TRIAGE_FILTERS } from "@garnetops/core/ai";
 import { GRADE_FILTER_VALUES } from "@garnetops/core/grades";
 import { IMAGE_FILTERS } from "@garnetops/core/image-presence";
 import { INVENTORY_KINDS } from "@garnetops/core/inventory";
@@ -91,6 +92,8 @@ export const findingSearch = z.object({
   fixable: flag,
   /** The package is, or is not, in a running image built from the repository (ADR 0054). */
   image: z.enum(IMAGE_FILTERS).optional().catch(undefined),
+  /** What the model suggested (ADR 0055): an exploitability, or `none` for findings without a suggestion. */
+  triage: z.enum(TRIAGE_FILTERS).optional().catch(undefined),
   q: text(120),
   /** First seen or resolved on these calendar days of the viewer's zone, inclusive (a day or week of the statistics). */
   firstSeenFrom: day,

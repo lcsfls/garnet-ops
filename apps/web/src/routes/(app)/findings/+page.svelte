@@ -9,7 +9,8 @@
 <script lang="ts">
   import { goto } from "$app/navigation";
   import { page } from "$app/state";
-  import { Check, Container, ScanSearch, ShieldAlert, X } from "@lucide/svelte";
+  import { TRIAGE_FILTERS } from "@garnetops/core/ai";
+  import { Check, Container, ScanSearch, ShieldAlert, Sparkles, X } from "@lucide/svelte";
   import { createMutation, createQuery, keepPreviousData, useQueryClient } from "@tanstack/svelte-query";
   import { api } from "#lib/api.ts";
   import { cn } from "#lib/cn.ts";
@@ -41,7 +42,7 @@
   import { rowClick } from "#lib/row-link.ts";
   import { type FindingSearch, findingSearch, toQuery } from "#lib/search.ts";
   import { findingCountsQuery } from "#lib/shell.ts";
-  import type { FindingRow, Page, RepositoryRow } from "#lib/types.ts";
+  import type { AiSummary, FindingRow, Page, RepositoryRow } from "#lib/types.ts";
   import { href, parseSearch } from "#lib/url.ts";
   import type { Snippet } from "svelte";
   import type { PageData } from "./$types";
@@ -68,6 +69,12 @@
     ...findingCountsQuery(toQuery(apiSearch, ["id", "ai", "cursor", "pageSize", "state"])),
     placeholderData: keepPreviousData,
     refetchInterval: 60_000,
+  }));
+  // Whether a model is connected: the filter by its suggestions is offered then (ADR 0055).
+  const aiSummary = createQuery(() => ({
+    queryKey: ["ai-summary"],
+    queryFn: () => api<AiSummary>("/ai/summary"),
+    staleTime: 30_000,
   }));
   const repositories = createQuery(() => ({
     queryKey: ["repositories", { pageSize: 100 }],
@@ -139,6 +146,7 @@
         search.kev ||
         search.fixable ||
         search.image ||
+        search.triage ||
         search.q ||
         search.state ||
         dated,
@@ -285,6 +293,21 @@
         "toggle-not-in-image",
       )}
     {/if}
+    <!-- By what the model suggested (ADR 0055): offered once a model is connected or a suggestion exists. -->
+    {#if aiSummary.data && (aiSummary.data.state !== "not-configured" || search.triage)}
+      <Select
+        aria-label={t("findings.triageFilter")}
+        value={search.triage ?? ""}
+        onchange={(e) => setSearch({ triage: TRIAGE_FILTERS.find((v) => v === e.currentTarget.value) })}
+        class="h-9 max-w-64"
+        data-testid="filter-triage"
+      >
+        <option value="">{t("findings.triageAny")}</option>
+        {#each TRIAGE_FILTERS as value (value)}
+          <option {value}>{t(`findings.triageOnly.${value}`)}</option>
+        {/each}
+      </Select>
+    {/if}
     {#if search.firstSeenFrom || search.firstSeenTo}
       {@render dateChip(t("findings.firstSeenRange", { range: dayRange(search.firstSeenFrom, search.firstSeenTo) }), {
         firstSeenFrom: undefined,
@@ -419,6 +442,25 @@
                   <span class="text-sm whitespace-nowrap text-muted-foreground" data-testid="finding-not-in-image"
                     >{t("findings.notInImage")}</span
                   >
+                {/if}
+                <!-- The model's suggestion (ADR 0055), labelled as one: neutral words, never a colour or a state. -->
+                {#if f.ai}
+                  <span
+                    class={cn(
+                      "inline-flex items-center gap-1 text-sm whitespace-nowrap",
+                      f.ai.exploitability !== "likely" && "text-muted-foreground",
+                    )}
+                    data-testid="finding-ai"
+                    data-exploitability={f.ai.exploitability}
+                  >
+                    <Sparkles aria-hidden="true" class="size-3.5" />{t(
+                      f.ai.exploitability === "likely"
+                        ? "findings.aiLikely"
+                        : f.ai.exploitability === "unlikely"
+                          ? "findings.aiUnlikely"
+                          : "findings.aiUnknown",
+                    )}
+                  </span>
                 {/if}
               </div>
               <div class="font-mono text-sm leading-5 break-all text-muted-foreground">
