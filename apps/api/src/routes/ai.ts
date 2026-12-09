@@ -3,6 +3,8 @@ import { isIP } from "node:net";
 import { newId } from "@garnetops/core";
 import {
   AI_LIMITS,
+  API_KEY_PATTERN,
+  cleanApiKey,
   type StreamNotice,
   SYSTEM_PROMPT,
   type TriageResult,
@@ -328,11 +330,29 @@ const modelName = z
   .max(200)
   .regex(/^[\w.:/@+ -]*$/, "Use the model name as the server lists it");
 
+/**
+ * A pasted API key (ADR 0055): cleaned as it is sent, then refused with a clear reason if it still cannot be one. A key with a
+ * trailing space was sent as typed before, and the provider refused it as a wrong key.
+ */
+const apiKey = z
+  .string()
+  .max(2000)
+  .transform(cleanApiKey)
+  .pipe(
+    z
+      .string()
+      .min(1, "Paste the API key")
+      .regex(
+        API_KEY_PATTERN,
+        "An API key has no spaces or line breaks inside, and only printable characters",
+      ),
+  );
+
 const settingsBody = z.object({
   enabled: z.boolean(),
   baseUrl: z.string().trim().min(1).max(300),
   model: modelName,
-  apiKey: z.string().min(1).max(500).optional(),
+  apiKey: apiKey.optional(),
   clearApiKey: z.boolean().optional(),
   maxTokens: z.number().int().min(64).max(8192),
   temperature: z.number().min(0).max(2),
@@ -345,7 +365,7 @@ const probeBody = z.object({
   kind: z.enum(["models", "test"]),
   baseUrl: z.string().trim().min(1).max(300),
   model: modelName.optional(),
-  apiKey: z.string().min(1).max(500).optional(),
+  apiKey: apiKey.optional(),
   useStoredKey: z.boolean().optional(),
   acknowledgeExternal: z.boolean().optional(),
 });

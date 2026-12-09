@@ -1,8 +1,10 @@
 import { describe, expect, it } from "vitest";
 import {
   AI_LIMITS,
+  API_KEY_PATTERN,
   buildContext,
   buildMessages,
+  cleanApiKey,
   cleanUntrusted,
   contentText,
   looksLikeSse,
@@ -465,5 +467,45 @@ describe("chat chunks", () => {
     expect(parseChatChunk('{"choices":[],"usage":{"prompt_tokens":"9","completion_tokens":-1}}')).toEqual({
       usage: { prompt: null, completion: null },
     });
+  });
+});
+
+describe("an API key as people paste it (ADR 0055)", () => {
+  const key = "hit_a1b2c3d4EXAMPLE-key_0123456789";
+
+  it("loses what a copy brings along around it, and nothing else", () => {
+    for (const pasted of [
+      key,
+      ` ${key} `,
+      `${key}\n`,
+      `\t${key}\r\n`,
+      `\u00a0${key}\u200b`,
+      `\ufeff${key}`,
+      `"${key}"`,
+      `'${key}'`,
+      ` "${key}"\n`,
+      `Bearer ${key}`,
+      `bearer  ${key}`,
+      `"Bearer ${key}"`,
+      `Bearer "${key}"`,
+    ]) {
+      expect(cleanApiKey(pasted), JSON.stringify(pasted)).toBe(key);
+    }
+    // Case and every character inside stay as typed.
+    expect(cleanApiKey("sk-AbC=+/_.~")).toBe("sk-AbC=+/_.~");
+    expect(cleanApiKey("Bearer")).toBe("Bearer");
+  });
+
+  it("is refused when something is still inside it", () => {
+    expect(API_KEY_PATTERN.test(key)).toBe(true);
+    for (const bad of [
+      `${key} ${key}`,
+      `${key}\n${key}`,
+      `${key}\u200b${key}`,
+      "schlüssel",
+      "",
+      "x".repeat(501),
+    ])
+      expect(API_KEY_PATTERN.test(cleanApiKey(bad)), JSON.stringify(bad)).toBe(false);
   });
 });

@@ -69,6 +69,32 @@ export const AI_ERRORS = [
 export type AiError = (typeof AI_ERRORS)[number];
 
 /* -------------------------------------------------------------------------- */
+/* API keys as people paste them                                               */
+/* -------------------------------------------------------------------------- */
+
+/** Spaces, line breaks and the invisible characters a copy from a web page or a password manager brings along. */
+const PASTE_EDGE = /^[\s\u200B-\u200D\u2060\uFEFF]+|[\s\u200B-\u200D\u2060\uFEFF]+$/g;
+
+/**
+ * An API key as it is sent: without the whitespace and invisible characters around a pasted value, without surrounding
+ * quotes, and without a "Bearer " the person copied from an example (ADR 0055). A key that still has whitespace or a
+ * non-printable character inside is not a key; see {@link API_KEY_PATTERN}. Nothing else is changed: case and every other
+ * character stay as typed.
+ */
+export function cleanApiKey(raw: string): string {
+  let key = raw.replace(PASTE_EDGE, "");
+  for (let i = 0; i < 2; i++) {
+    const quoted = /^(["'`])([\s\S]*)\1$/.exec(key);
+    if (quoted) key = (quoted[2] as string).replace(PASTE_EDGE, "");
+    key = key.replace(/^bearer\s+/i, "");
+  }
+  return key;
+}
+
+/** Printable ASCII without spaces: what fits into an `Authorization: Bearer` header unchanged. */
+export const API_KEY_PATTERN = /^[\x21-\x7e]{1,500}$/;
+
+/* -------------------------------------------------------------------------- */
 /* Cleaning text                                                               */
 /* -------------------------------------------------------------------------- */
 

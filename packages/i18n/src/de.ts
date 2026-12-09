@@ -4152,6 +4152,10 @@ export const de: Messages = {
     apiKey: "API-Schlüssel (optional)",
     apiKeyHint: "Verschlüsselt gespeichert und nie wieder angezeigt. Nur der Worker kann ihn lesen.",
     apiKeyStored: "Ein Schlüssel ist gespeichert. Lassen Sie das Feld leer, um ihn zu behalten.",
+    apiKeyInvalid:
+      "Das ist kein API-Schlüssel: Er enthält ein Leerzeichen, einen Zeilenumbruch oder ein ungewöhnliches Zeichen. Kopieren Sie den Schlüssel noch einmal, ohne etwas daneben.",
+    authPasteNote:
+      "Falls Sie den Schlüssel eingefügt haben: GarnetOps entfernt jetzt Leerzeichen und Zeilenumbrüche drumherum; speichern Sie ihn noch einmal, oder erstellen Sie einen neuen, falls er abgeschnitten war.",
     apiKeyRemove: "Gespeicherten Schlüssel entfernen",
     maxTokens: "Längste Antwort (Token)",
     maxTokensHint: "Zwischen 64 und 8192.",

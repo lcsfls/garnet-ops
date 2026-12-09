@@ -470,6 +470,8 @@ export interface AiProbe {
   result: {
     ok: boolean;
     error?: AiError;
+    /** The HTTP status behind a failure, when the server answered at all. A number, never a body. */
+    status?: number | null;
     models?: string[];
     latencyMs?: number;
     replyChars?: number;

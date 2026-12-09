@@ -125,9 +125,10 @@
       fieldErrors = {
         ...(errors.baseUrl ? { baseUrl: t("ai.baseUrlRefused") } : {}),
         ...(errors.model ? { model: t("ai.testNeedsModel") } : {}),
+        ...(errors.apiKey ? { apiKey: t("ai.apiKeyInvalid") } : {}),
         ...Object.fromEntries(
           Object.keys(errors)
-            .filter((k) => !["baseUrl", "model"].includes(k))
+            .filter((k) => !["baseUrl", "model", "apiKey"].includes(k))
             .map((k) => [k, t("ai.saveFailed")]),
         ),
       };
@@ -207,8 +208,14 @@
       }
       if (!r?.ok) {
         const reason = t(`ai.error.${camel(r?.error ?? "internal")}` as MessageKey);
-        const note = provider === "hetzner" && r?.error === "auth" ? ` ${t("ai.authHetznerNote")}` : "";
-        probeNote = { tone: "error", text: `${t("ai.testFailed", { reason })}${note}` };
+        // The status tells a refused key (401) from a blocked request (403); it is a number, never the server's text.
+        const parts = [t("ai.testFailed", { reason })];
+        if (typeof r?.status === "number") parts.push(`HTTP ${r.status}.`);
+        if (r?.error === "auth") {
+          if (provider === "hetzner") parts.push(t("ai.authHetznerNote"));
+          parts.push(t("ai.authPasteNote"));
+        }
+        probeNote = { tone: "error", text: parts.join(" ") };
         return;
       }
       if (result.kind === "models") {
@@ -392,6 +399,7 @@
             : t("ai.apiKeyHint")}
         name="apiKey"
         type="password"
+        error={fieldErrors.apiKey}
         bind:value={apiKey}
         autocomplete="new-password"
         spellcheck={false}

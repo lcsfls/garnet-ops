@@ -20,6 +20,12 @@ Security-relevant changes are listed under **Security** in every release.
   the next findings in one click (at most 10, one at a time, while the page is open). Each finding in the list carries its
   suggestion in words, with a filter by suggestion. A suggestion changes no finding, grade or gate.
 
+### Fixed
+
+- AI settings: an API key pasted with a space, a line break or quotes around it was sent as typed, and the model server
+  refused it as a wrong key. GarnetOps now removes them (and a copied "Bearer ") before storing the key, and refuses a key
+  with a space inside with a clear message. A failed test now also names the HTTP status.
+
 ### Changed
 
 - AI settings: an address outside your network that this server cannot resolve was stored as "not checked yet". For a hosted

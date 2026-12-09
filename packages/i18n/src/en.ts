@@ -4050,6 +4050,10 @@ export const en = {
     apiKeyHint: "Stored encrypted and never shown again. Only the worker can read it.",
     apiKeyStored: "A key is stored. Leave this empty to keep it.",
     apiKeyRemove: "Remove the stored key",
+    apiKeyInvalid:
+      "This is not an API key: it has a space, a line break or an unusual character inside. Copy the key again, on its own.",
+    authPasteNote:
+      "If you pasted the key: GarnetOps now removes spaces and line breaks around it; save it again, or create a new one if it was cut off.",
     maxTokens: "Longest answer (tokens)",
     maxTokensHint: "Between 64 and 8192.",
     temperature: "Temperature",

@@ -18,6 +18,8 @@ const queue = vi.hoisted(() => ({
   sent: [] as { name: string; data: Record<string, unknown>; options: Record<string, unknown> }[],
   db: null as unknown,
   failSend: false,
+  /** The private half of the test vault key, to check what a sealed key holds. */
+  privateKeyPem: "",
 }));
 
 vi.mock("../db.ts", async () => {
@@ -41,10 +43,12 @@ vi.mock("../db.ts", async () => {
 });
 vi.mock("../env.ts", async () => {
   const { generateVaultKeyPair: gen, loadVaultPublicKey: load } = await import("@garnetops/core/vault");
+  const pair = gen();
+  queue.privateKeyPem = pair.privateKeyPem;
   return {
     env: { PUBLIC_URL: "https://garnetops.example.test/" },
     isProduction: false,
-    vaultPublicKey: load(gen().publicKeyPem),
+    vaultPublicKey: load(pair.publicKeyPem),
   };
 });
 vi.mock("../auth.ts", () => ({ auth: { api: {} } }));
@@ -472,6 +476,32 @@ describe.skipIf(!adminUrl)("AI routes", () => {
       await put({ baseUrl: "https://llm.example.lan/v1" });
       const [row] = await t.db.select().from(schema.aiSettings);
       expect(row).toMatchObject({ endpointScope: "private", externalAckHost: null, externalAckBy: null });
+    });
+
+    it("store a pasted key without the spaces and line breaks around it, and refuse one with something inside", async () => {
+      const typed = "hit_paste-test-0123456789";
+      const ok = await put({ baseUrl: "https://llm.example.lan/v1", apiKey: `  Bearer ${typed}\n` });
+      expect(ok.status).toBe(200);
+      const [row] = await t.db.select().from(schema.aiSettings);
+      const [secret] = await t.db
+        .select()
+        .from(schema.secret)
+        .where(eq(schema.secret.id, row?.apiKeySecretId ?? ""));
+      const { open, loadVaultPrivateKey } = await import("@garnetops/core/vault");
+      const plain = open(
+        secret?.sealed,
+        { organizationId: ORG, recordId: secret?.id as string, purpose: "ai-api-key" },
+        loadVaultPrivateKey(queue.privateKeyPem),
+      );
+      expect(plain.toString("utf8")).toBe(typed);
+      const bad = await put({ baseUrl: "https://llm.example.lan/v1", apiKey: "two words" });
+      expect(bad.status).toBe(422);
+      expect(bad.json?.errors?.[0]?.path).toBe("apiKey");
+      expect(JSON.stringify(bad.json)).not.toContain("two words");
+      const probe = await call("POST", "/api/v1/ai/probe", {
+        body: { kind: "models", baseUrl: "https://llm.example.lan/v1", apiKey: "\n\n" },
+      });
+      expect(probe.status).toBe(422);
     });
 
     it("ask for the confirmation for a hosted service known by name at once, whatever a resolver says (ADR 0055)", async () => {
