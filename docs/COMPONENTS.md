@@ -51,8 +51,8 @@ npm packages, so its upstream repository still has to be checked.
 | Node.js | 24 LTS (24.7 or newer) | MIT | to verify | https://github.com/nodejs/node | Runtime; `node:crypto` provides Argon2id and ML-KEM (OpenSSL 3.5) | Not bundled until the container images exist |
 | @types/node | 24.19.2 | MIT | verified | https://github.com/DefinitelyTyped/DefinitelyTyped | Node.js type definitions (dev) | |
 | TypeScript | 5.9.3 | Apache-2.0 | verified | https://github.com/microsoft/TypeScript | Language (dev) | |
-| Hono | 4.13.13 | MIT | verified | https://github.com/honojs/hono | HTTP API | |
-| @hono/node-server | 2.1.5 | MIT | verified | https://github.com/honojs/node-server | Node adapter for Hono | |
+| Hono | 4.13.27 | MIT | verified | https://github.com/honojs/hono | HTTP API | |
+| @hono/node-server | 2.1.13 | MIT | verified | https://github.com/honojs/node-server | Node adapter for Hono | |
 | zod | 4.6.7 | MIT | verified | https://github.com/colinhacks/zod | Validation (API, worker, web search params); one copy, shared with the cicd-updater SDK and better-call | |
 | better-auth | 1.7.10 | MIT | verified | https://github.com/better-auth/better-auth | Sessions, accounts, two-factor plugin (TOTP) | Telemetry disabled in `apps/api/src/auth.ts` |
 | @better-auth/passkey | 1.7.10 | MIT | verified | https://github.com/better-auth/better-auth | WebAuthn passkeys: second factor and sign-in method (ADR 0017) | Separate package of better-auth 1.7. It verifies with `requireUserVerification: false`, so `apps/api/src/lib/passkey-policy.ts` checks the signed user-verified flag itself |
@@ -89,14 +89,14 @@ npm packages, so its upstream repository still has to be checked.
 | syft | 1.55.0 | Apache-2.0 | verified | https://github.com/anchore/syft | SBOM / package inventory of every scan, separate binary run by the worker; also in the host agent image (ADR 0034), where it reads the packages of running images through the read-only Docker proxy | Downloaded by `scripts/fetch-scanners.mjs` with pinned SHA-256 checksums from the release checksums file (its sigstore bundle not verified yet: no cosign on the dev machine); network lookups disabled |
 | git | system | GPL-2.0 | n/a | https://git-scm.com | Shallow clone of linked repositories | Invoked as a separate binary, never linked |
 | Svelte | 5.57.3 | MIT | verified | https://github.com/sveltejs/svelte | Web UI (ADR 0027), compiled to plain JavaScript | |
-| @sveltejs/kit | 3.1.0 | MIT | verified | https://github.com/sveltejs/kit | Routing, build and the hashed Content Security Policy of the web app (ADR 0027) | Single-page app, no server at run time |
-| @sveltejs/adapter-static | 4.0.0 | MIT | verified | https://github.com/sveltejs/kit | Builds the web app as static files for Caddy (dev) | |
+| @sveltejs/kit | 3.1.1 | MIT | verified | https://github.com/sveltejs/kit | Routing, build and the hashed Content Security Policy of the web app (ADR 0027) | Single-page app, no server at run time |
+| @sveltejs/adapter-static | 4.0.1 | MIT | verified | https://github.com/sveltejs/kit | Builds the web app as static files for Caddy (dev) | |
 | @sveltejs/vite-plugin-svelte | 7.3.1 | MIT | verified | https://github.com/sveltejs/vite-plugin-svelte | Svelte support for Vite (dev) | |
 | @tanstack/svelte-query | 6.3.6 | MIT | verified | https://github.com/TanStack/query | Server state in the Svelte app | |
 | @lucide/svelte | 1.62.0 | ISC | verified | https://github.com/lucide-icons/lucide | Icons in the Svelte app (the same icon set as lucide-react) | |
 | svelte-check | 4.7.7 | MIT | verified | https://github.com/sveltejs/language-tools | Type and template checks (dev) | |
 | TypeScript (web app) | 6.0.3 | Apache-2.0 | verified | https://github.com/microsoft/TypeScript | Type checking of the Svelte app (dev); SvelteKit 3 requires it | The other packages stay on 5.9 |
-| Vite | 8.3.4 | MIT | verified | https://github.com/vitejs/vite | Build and dev server (dev) | |
+| Vite | 8.3.8 | MIT | verified | https://github.com/vitejs/vite | Build and dev server (dev) | |
 | Tailwind CSS, @tailwindcss/vite | 4.3.3 | MIT | verified | https://github.com/tailwindlabs/tailwindcss | Styling (dev, compiled to CSS) | |
 | clsx | 2.1.1 | MIT | verified | https://github.com/lukeed/clsx | Class names | |
 | tailwind-merge | 3.7.0 | MIT | verified | https://github.com/dcastil/tailwind-merge | Class merging (shadcn/ui convention) | |
@@ -140,8 +140,8 @@ generator fails on a licence outside MIT, ISC, Apache-2.0, BSD-2-Clause, BSD-3-C
 
 | Component | Version | License | Check | Source | Use | Notes |
 |---|---|---|---|---|---|---|
-| Hono | 4.13.12 | MIT | verified | https://github.com/honojs/hono | HTTP API of the sidecar | Text in `updater/THIRD_PARTY_NOTICES` |
-| @hono/node-server | 2.1.3 | MIT | verified | https://github.com/honojs/node-server | Node adapter for Hono | |
+| Hono | 4.13.27 | MIT | verified | https://github.com/honojs/hono | HTTP API of the sidecar | Text in `updater/THIRD_PARTY_NOTICES` |
+| @hono/node-server | 2.1.13 | MIT | verified | https://github.com/honojs/node-server | Node adapter for Hono | |
 | yaml | 2.9.1 | ISC | verified | https://github.com/eemeli/yaml | `updater.yaml` and Compose files | |
 | zod | 4.6.7 | MIT | verified | https://github.com/colinhacks/zod | Validation of protocol, configuration and release documents | The same version as the application's zod |
 | Node.js (official image, Alpine) | 24.22.1-alpine3.24 | MIT; Alpine packages under their own licenses | to verify | https://hub.docker.com/_/node | Base of the updater image | Same digest as the application image (`NODE_IMAGE`); npm and corepack removed from the runtime stage |

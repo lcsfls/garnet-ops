@@ -8,6 +8,22 @@ Security-relevant changes are listed under **Security** in every release.
 
 ## [Unreleased]
 
+### Security
+
+- **Own dependencies raised to their fixed versions** (13 open findings GarnetOps reported for its own repository):
+  - **Hono 4.13.27 and @hono/node-server 2.1.13** (API and update sidecar; were 4.13.12 to 4.13.13 and 2.1.3 to 2.1.5). These
+    run in the images. The advisory that matters most here is GHSA-h7mg-cq63-vhpq: the router could skip middleware registered
+    for all paths for some sets of routes and for paths with an encoded line terminator, and GarnetOps registers its sign-in
+    check that way. Whether GarnetOps's routes were affected was not reproduced; update. The other advisories concern features
+    GarnetOps does not use (`mount()`, `csrf()`, `validator('form')`, the `css` helper, WebSocket upgrades) or path rules in a
+    reverse proxy in front of it.
+  - **Vite 8.3.8** (was 8.3.4; GHSA-p4f5-76q4-ffq7, critical, remote code execution through a development server reachable on
+    the network). Build tool only: not in any image. The development server of this repository listens on `localhost`; anyone
+    who started it with `--host` on a shared network should update their checkout.
+  - **SvelteKit 3.1.1 and @sveltejs/adapter-static 4.0.1** (were 3.1.0 and 4.0.0). The web app is built as static files with no
+    SvelteKit server at run time, so the server-side advisories do not apply to the images; the build-time one
+    (GHSA-m9j8-jcmv-hp69) needs server-only modules with secrets, which the web app has none of.
+
 ## [0.1.12] - 2026-12-09
 <!-- title: Hetzner Inference, and AI triage on the overview -->
 
