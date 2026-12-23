@@ -571,10 +571,17 @@ export const MAX_LISTED_REPOSITORIES = 2000;
  * look like a repository on `webHost` over https are left out: they are not something GarnetOps could clone with
  * this token.
  */
+/**
+ * The repositories an account can see, with the https address each is cloned from. That address is built from the forge's
+ * web address the person entered and the repository's full name, never taken from the forge's answer: a forge behind a
+ * reverse proxy often reports its internal address (`http://localhost:3000/...`, Forgejo's and Gitea's `ROOT_URL`), and the
+ * token must only ever go to the address the person chose.
+ */
 export async function listRepositories(
   account: ForgeAccount,
-  webHost: string,
+  webBaseUrl: string,
 ): Promise<{ items: ListedRepository[]; truncated: boolean }> {
+  const base = webBaseUrl.replace(/\/+$/, "");
   const perPage = account.kind === "github" ? 100 : 50;
   const items: ListedRepository[] = [];
   for (let page = 1; ; page++) {
@@ -588,13 +595,12 @@ export async function listRepositories(
       if (rest.length || !owner || !name || !NAME_PATTERN.test(owner) || !NAME_PATTERN.test(name)) continue;
       let clone: URL;
       try {
-        clone = new URL(r.clone_url);
+        clone = new URL(`${base}/${owner}/${name}.git`);
       } catch {
         continue;
       }
-      if (clone.protocol !== "https:" || clone.hostname !== webHost || clone.username || clone.password)
+      if (clone.protocol !== "https:" || clone.username || clone.password || clone.search || clone.hash)
         continue;
-      if (clone.search || clone.hash) continue;
       if (items.length >= MAX_LISTED_REPOSITORIES) return { items, truncated: true };
       items.push({
         forgeId: String(r.id),

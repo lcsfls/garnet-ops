@@ -127,7 +127,8 @@ describe.skipIf(!adminUrl || !openssl)("personal forge connections", () => {
     });
 
     it("checks the token and stores what the account can see, page by page", async () => {
-      // More than one page in either flavour, plus entries that are not repositories on this forge.
+      // More than one page in either flavour, plus entries whose clone address the forge reports wrongly, and one that is not
+      // a repository name.
       forge.listed = [
         ...Array.from({ length: 120 }, (_, i) => ({
           id: 1000 + i,
@@ -158,15 +159,22 @@ describe.skipIf(!adminUrl || !openssl)("personal forge connections", () => {
         truncated: false,
       });
       const items = await listedOf(id);
-      expect(items).toHaveLength(120);
+      // Each test connection has its own sub-path (above); the clone address keeps it.
+      const base = stored?.webBaseUrl as string;
+      expect(items).toHaveLength(122);
       expect(items.find((i) => i.forgeId === "1001")).toMatchObject({
         fullName: "team/app-001",
-        cloneUrl: `https://${FORGE_HOST}/team/app-001.git`,
+        cloneUrl: `${base}/team/app-001.git`,
         private: false,
         description: "line one <b>two</b>",
       });
       expect(items.find((i) => i.forgeId === "1005")?.archived).toBe(true);
-      expect(items.some((i) => ["1", "2", "3"].includes(i.forgeId))).toBe(false);
+      // The clone address is built from the forge's address and the full name, whatever the forge reported: a forge behind a
+      // reverse proxy reports its internal http address, and the token goes nowhere else than the address the person chose.
+      expect(items.find((i) => i.forgeId === "2")?.cloneUrl).toBe(`${base}/team/plain.git`);
+      expect(items.find((i) => i.forgeId === "1")?.cloneUrl).toBe(`${base}/team/elsewhere.git`);
+      expect(items.some((i) => i.cloneUrl.includes("evil.example.com"))).toBe(false);
+      expect(items.some((i) => i.forgeId === "3")).toBe(false);
       // Only the account endpoints were asked, always with the token, never anything that writes.
       expect(forge.requests.every((r) => r.method === "GET" && r.authorization === forge.authorization)).toBe(
         true,

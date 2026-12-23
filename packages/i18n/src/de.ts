@@ -2730,6 +2730,9 @@ export const de: Messages = {
     fromAccountNone:
       "Verbinden Sie Ihr Forgejo-, Gitea- oder GitHub-Konto einmal, dann wählen Sie Repositorys aus einer Liste, statt Adressen und Tokens einzutippen.",
     fromAccountConnect: "Konto verbinden",
+    fromAccountChecking: "{account}: Das Konto wird gerade geprüft, seine Liste folgt gleich.",
+    fromAccountFailed: "{account}: Die letzte Prüfung des Kontos ist fehlgeschlagen.",
+    fromAccountOpen: "Verbundene Konten öffnen",
     orAddress: "Oder eines über seine Adresse hinzufügen",
     urlOnConnection:
       "Dieses Repository liegt auf der Forge Ihres verbundenen Kontos ({account}). Wählen Sie es besser aus der Liste: GarnetOps nutzt dann den Token des Kontos, und Sie brauchen keinen eigenen Token und keinen Deploy-Key.",

@@ -110,3 +110,12 @@ removed or renamed.
 - Admins no longer see everything: private repositories stay with their owner until shared. This is intended (AGENTS.md rule 1).
 - OAuth sign-in to the forge ("Sign in with GitHub") can follow later as another way to obtain the same token; it needs an OAuth
   application registered per forge and is not part of this decision.
+
+## Addendum (0.1.15): the clone address is built, not taken from the forge
+
+The list stored the clone address the forge reported, and kept only repositories whose address was https on the connected
+host. A Forgejo or Gitea behind a reverse proxy often reports its internal address (`ROOT_URL`, for example
+`http://localhost:3000/`), so every repository was left out without a word and the list stayed empty. The clone address is now
+built from the web address the person connected and the repository's full name (`<web address>/<owner>/<name>.git`). A
+repository the forge lists is kept whatever address it reports, and the token still goes nowhere but the address the person
+chose, over https.

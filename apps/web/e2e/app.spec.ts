@@ -3277,6 +3277,10 @@ test.describe("connected accounts (ADR 0030)", () => {
     await picker.getByRole("button", { name: "Add 2 repositories" }).click();
     await expect(picker).toBeHidden();
     await expect(page.getByText("2 repositories added.")).toBeVisible();
+    // The forge reported an internal http address for the website; GarnetOps clones from the address that was connected.
+    expect(await sql<{ url: string }>("select url from repository where name = 'website'")).toEqual([
+      { url: `https://forge.example.test:${E2E.forgePort}/team/website.git` },
+    ]);
 
     await page.goto("/repositories");
     const row = page.getByRole("row", { name: /billing-portal/ });

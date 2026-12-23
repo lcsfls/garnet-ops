@@ -57,8 +57,12 @@
     queryKey: ["forge-connections"],
     queryFn: () => api<ForgeConnection[]>("/forge-connections"),
     enabled: open,
+    // A new account is checked by the worker within seconds; its list should appear without reopening the dialog.
+    refetchInterval: (query: { state: { data?: ForgeConnection[] } }) =>
+      query.state.data?.some((c) => c.state === "unchecked") ? 2000 : false,
   }));
-  const usable = $derived((connections.data ?? []).filter((c) => c.state === "ok"));
+  const all = $derived(connections.data ?? []);
+  const usable = $derived(all.filter((c) => c.state === "ok"));
   /** The account the picker is open for; it outlives this dialog, which closes when the picker opens. */
   let picking = $state<ForgeConnection | null>(null);
   let url = $state("");
@@ -258,7 +262,7 @@
       <!-- From a connected account (ADR 0030): a list to choose from instead of an address and a token. -->
       <section class="grid gap-2 rounded-md border px-3.5 py-3" data-testid="add-from-account">
         <h3 class="font-medium">{t("repositories.fromAccountTitle")}</h3>
-        {#if usable.length > 0}
+        {#if all.length > 0}
           <p class="text-sm text-muted-foreground">{t("repositories.fromAccountText")}</p>
           <div class="flex flex-wrap gap-2">
             {#each usable as connection (connection.id)}
@@ -268,6 +272,17 @@
               </Button>
             {/each}
           </div>
+          <!-- An account that is still being checked or whose check failed is named, never left out silently. -->
+          {#each all.filter((c) => c.state !== "ok") as connection (connection.id)}
+            <p class="text-sm" data-testid="add-from-account-state">
+              {connection.state === "unchecked"
+                ? t("repositories.fromAccountChecking", { account: accountName(connection) })
+                : t("repositories.fromAccountFailed", { account: accountName(connection) })}
+              <a class="link" href={href("/settings", { section: "accounts" })} onclick={onClose}
+                >{t("repositories.fromAccountOpen")}</a
+              >
+            </p>
+          {/each}
         {:else}
           <p class="text-sm text-muted-foreground">
             {t("repositories.fromAccountNone")}

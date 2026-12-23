@@ -8,6 +8,16 @@ Security-relevant changes are listed under **Security** in every release.
 
 ## [Unreleased]
 
+### Fixed
+
+- **Connected Forgejo and Gitea accounts behind a reverse proxy listed no repositories** (ADR 0030 addendum). GarnetOps kept
+  only repositories whose clone address, as the forge reported it, was https on the connected host. A forge that knows itself
+  by an internal address (`ROOT_URL` such as `http://localhost:3000/`) reported that one, and the list stayed empty without a
+  word. The clone address is now built from the address you connected and the repository's name. Press **Refresh** on the
+  connection after the update to load the list again.
+- **Add repository** names a connected account that is still being checked or whose check failed, instead of offering to
+  connect one, and shows the account's list as soon as the check is done.
+
 ## [0.1.14] - 2026-12-23
 <!-- title: Add repository offers your connected accounts -->
 

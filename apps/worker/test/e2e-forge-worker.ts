@@ -55,7 +55,11 @@ forge.oauth.redirectUri = `${(process.env.PUBLIC_URL ?? "").replace(/\/+$/, "")}
 forge.listed = ["seeded-app", "billing-portal", "website"].map((name, i) => ({
   id: 500 + i,
   full_name: `team/${name}`,
-  clone_url: `https://forge.example.test:${forgePort}/team/${name}.git`,
+  // A forge behind a reverse proxy reports its internal address (Forgejo's ROOT_URL): the list must not lose the repository.
+  clone_url:
+    name === "website"
+      ? `http://localhost:3000/team/${name}.git`
+      : `https://forge.example.test:${forgePort}/team/${name}.git`,
   default_branch: "main",
   private: name !== "website",
   archived: false,

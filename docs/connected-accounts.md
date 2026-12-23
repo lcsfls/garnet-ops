@@ -68,7 +68,8 @@ choosing it from the list uses the account's token, so no separate token or depl
 **Choose repositories** opens the list with a checkbox per repository, a filter, and **Add**. Repositories that are already
 monitored are marked and cannot be added twice. Each added repository:
 
-- is cloned with your connection's token, read only;
+- is cloned with your connection's token, read only, from the address you connected (for example
+  `https://git.example.com/team/app.git`), whatever internal address the forge reports for it;
 - is **private**: only you see it, its findings, scans, packages, statistics and early warnings;
 - is scanned at once, and every night with all others.
 

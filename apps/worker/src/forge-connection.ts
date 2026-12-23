@@ -164,7 +164,7 @@ export async function refreshConnection(job: RefreshJob): Promise<void> {
   const { connection, account } = opened;
   try {
     const me = await accountInfo(account);
-    const listed = await listRepositories(account, new URL(connection.webBaseUrl).hostname);
+    const listed = await listRepositories(account, connection.webBaseUrl);
     await db.transaction(async (tx) => {
       await tx
         .delete(schema.forgeConnectionRepository)

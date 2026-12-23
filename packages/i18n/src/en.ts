@@ -2659,6 +2659,9 @@ export const en = {
     fromAccountNone:
       "Connect your Forgejo, Gitea or GitHub account once, then choose repositories from a list instead of typing addresses and tokens.",
     fromAccountConnect: "Connect an account",
+    fromAccountChecking: "{account}: the account is being checked, its list follows in a moment.",
+    fromAccountFailed: "{account}: the last check of the account failed.",
+    fromAccountOpen: "Open connected accounts",
     orAddress: "Or add one by its address",
     urlOnConnection:
       "This repository is on the forge of your connected account ({account}). Choose it from the list instead: GarnetOps then uses the account's token, and you need no separate token or deploy key.",
