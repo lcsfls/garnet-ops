@@ -30,6 +30,10 @@ refused (for example after you revoked GarnetOps on the forge), the connection s
 The client secret is stored encrypted and only the worker uses it; it is never shown again. Removing a forge stops new
 sign-ins; connections made with it keep working until their token has to be renewed.
 
+Adding a forge here connects nobody's account, the admin's included: it only makes **Sign in with …** possible. As long as
+your own account on a forge set up this way is not connected, Connected accounts and **Add repository** say so and offer
+**Sign in with …** for it in one click.
+
 ## Connecting an account with a token
 
 Members, admins and owners can connect accounts; viewers cannot. Choose **Connect account**, then:

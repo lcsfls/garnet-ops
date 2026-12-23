@@ -8,6 +8,13 @@ Security-relevant changes are listed under **Security** in every release.
 
 ## [Unreleased]
 
+### Fixed
+
+- **A forge set up for signing in looked connected** (ADR 0031): registering Forgejo, Gitea or GitHub under Sign-in with a
+  forge connects nobody's account, the admin's included, but nothing said so, and the repository list stayed out of reach.
+  Connected accounts and **Add repository** now name every forge set up for signing in where your own account is not
+  connected yet, with **Sign in with …** for it.
+
 ## [0.1.15] - 2026-12-23
 <!-- title: Connected forges behind a reverse proxy list their repositories -->
 

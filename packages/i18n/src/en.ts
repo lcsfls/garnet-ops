@@ -976,6 +976,8 @@ export const en = {
       switchedOff: "Fix pull requests through this account are off.",
       needsAcknowledgement: "Confirm that GarnetOps may use this account first.",
     },
+    notConnectedYet:
+      "{forge} at {host} is set up for signing in, but your own account there is not connected yet.",
     signIn: {
       with: "Sign in with {forge}",
       withHint: "{address}",

@@ -21,9 +21,11 @@
   import { ApiError, api } from "../../api.ts";
   import { t } from "../../i18n.svelte.ts";
   import { BULK_LIMIT, parseUrlList } from "../../repo-urls.ts";
-  import type { ForgeConnection } from "../../types.ts";
+  import { forgeHost, unconnectedApps } from "../../forge-sign-in.ts";
+  import type { AvailableForgeApp, ForgeConnection } from "../../types.ts";
   import { href } from "../../url.ts";
   import RepositoryPicker from "../settings/connections/RepositoryPicker.svelte";
+  import SignInDialog from "../settings/connections/SignInDialog.svelte";
   import Alert from "../ui/Alert.svelte";
   import Button from "../ui/Button.svelte";
   import Dialog from "../ui/Dialog.svelte";
@@ -61,6 +63,18 @@
     refetchInterval: (query: { state: { data?: ForgeConnection[] } }) =>
       query.state.data?.some((c) => c.state === "unchecked") ? 2000 : false,
   }));
+  // Forges set up for signing in (ADR 0031): where the person has no account connected yet, one sign-in connects it.
+  const apps = createQuery(() => ({
+    queryKey: ["forge-apps-available"],
+    queryFn: () => api<AvailableForgeApp[]>("/forge-apps/available"),
+    enabled: open,
+  }));
+  const unconnected = $derived(connections.data ? unconnectedApps(apps.data ?? [], connections.data) : []);
+  let signingInTo = $state<AvailableForgeApp | null>(null);
+  function signInTo(app: AvailableForgeApp) {
+    signingInTo = app;
+    onClose();
+  }
   const all = $derived(connections.data ?? []);
   const usable = $derived(all.filter((c) => c.state === "ok"));
   /** The account the picker is open for; it outlives this dialog, which closes when the picker opens. */
@@ -262,7 +276,7 @@
       <!-- From a connected account (ADR 0030): a list to choose from instead of an address and a token. -->
       <section class="grid gap-2 rounded-md border px-3.5 py-3" data-testid="add-from-account">
         <h3 class="font-medium">{t("repositories.fromAccountTitle")}</h3>
-        {#if all.length > 0}
+        {#if all.length > 0 || unconnected.length > 0}
           <p class="text-sm text-muted-foreground">{t("repositories.fromAccountText")}</p>
           <div class="flex flex-wrap gap-2">
             {#each usable as connection (connection.id)}
@@ -282,6 +296,19 @@
                 >{t("repositories.fromAccountOpen")}</a
               >
             </p>
+          {/each}
+          {#each unconnected as app (app.id)}
+            <div class="flex flex-wrap items-center gap-2" data-testid="add-from-account-sign-in">
+              <p class="text-sm">
+                {t("connections.notConnectedYet", {
+                  forge: t(`repository.writeAccess.forgeNames.${app.forgeKind}`),
+                  host: forgeHost(app.webBaseUrl),
+                })}
+              </p>
+              <Button onclick={() => signInTo(app)}>
+                {t("connections.signIn.with", { forge: t(`repository.writeAccess.forgeNames.${app.forgeKind}`) })}
+              </Button>
+            </div>
           {/each}
         {:else}
           <p class="text-sm text-muted-foreground">
@@ -394,6 +421,16 @@
     </form>
   {/if}
 </Dialog>
+{#if signingInTo}
+  <SignInDialog
+    apps={[signingInTo]}
+    onClose={() => (signingInTo = null)}
+    onUseToken={() => {
+      signingInTo = null;
+      window.location.assign(href("/settings", { section: "accounts" }));
+    }}
+  />
+{/if}
 {#if picking}
   {#key picking.id}
     <RepositoryPicker connection={picking} {email} onClose={() => (picking = null)} />

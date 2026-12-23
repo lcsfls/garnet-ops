@@ -1009,6 +1009,8 @@ export const de: Messages = {
       switchedOff: "Fix-Pull-Requests über dieses Konto sind ausgeschaltet.",
       needsAcknowledgement: "Bestätigen Sie zuerst, dass GarnetOps dieses Konto verwenden darf.",
     },
+    notConnectedYet:
+      "{forge} unter {host} ist für die Anmeldung eingerichtet, aber Ihr eigenes Konto dort ist noch nicht verbunden.",
     signIn: {
       with: "Mit {forge} anmelden",
       withHint: "{address}",

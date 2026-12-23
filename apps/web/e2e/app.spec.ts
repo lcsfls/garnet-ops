@@ -3547,11 +3547,22 @@ test.describe("signing in to a forge (ADR 0031)", () => {
       await route.fulfill({ status: 302, headers: { location: back.toString() } });
     });
 
-    await page.getByRole("button", { name: "Connect account" }).click();
+    // Registering the forge connected nobody's account: the page says so, and the add dialog offers the sign-in as well.
+    const notConnected = page.getByTestId("forge-not-connected");
+    await expect(notConnected).toContainText(
+      `Gitea at forge.example.test:${E2E.forgePort} is set up for signing in, but your own account there is not connected yet.`,
+    );
+    await page.goto("/repositories?add=1");
+    await expect(
+      page.getByRole("dialog", { name: "Add a repository" }).getByTestId("add-from-account-sign-in"),
+    ).toContainText("your own account there is not connected yet");
+    await page.goto("/settings?section=accounts");
+    await notConnected.getByRole("button", { name: "Sign in with Gitea" }).click();
     const choose = page.getByRole("dialog", { name: "Connect account" });
     await expect(choose.getByRole("button", { name: "Use a personal access token instead" })).toBeVisible();
     await choose.getByRole("button", { name: /Sign in with Gitea/ }).click();
     await expect(page).toHaveURL(/\/settings\?section=accounts$/, { timeout: 20_000 });
+    await expect(notConnected).toHaveCount(0);
     await expect(page.getByText("Account connected.")).toBeVisible();
     const connection = page.getByTestId("forge-connection");
     await expect(connection).toContainText("Signed in");

@@ -10,6 +10,7 @@
   } from "@lucide/svelte";
   import { createMutation, createQuery, useQueryClient } from "@tanstack/svelte-query";
   import { ApiError, api } from "../../../api.ts";
+  import { forgeHost, unconnectedApps } from "../../../forge-sign-in.ts";
   import { formatRelative } from "../../../format.ts";
   import { t } from "../../../i18n.svelte.ts";
   import { isAdmin } from "../../../nav.ts";
@@ -65,6 +66,9 @@
     queryFn: () => api<AvailableForgeApp[]>("/forge-apps/available"),
   }));
   let choosing = $state(false);
+  /** A forge set up for sign-in that the person signs in to from its own prompt. */
+  let signingInTo = $state<AvailableForgeApp | null>(null);
+  const unconnected = $derived(unconnectedApps(apps.data ?? [], connections.data ?? []));
   let adding = $state(false);
   let replacing = $state<ForgeConnection | null>(null);
   let picking = $state<ForgeConnection | null>(null);
@@ -127,6 +131,22 @@
   <QueryStatus query={connections} />
   {#if connections.data && connections.data.length === 0}
     <p class="px-5 pb-5 text-muted-foreground">{t("connections.empty")}</p>
+  {/if}
+  <!-- A forge set up for sign-in is not a connection: the person still signs in to it once (ADR 0031). -->
+  {#if canEdit && connections.data}
+    {#each unconnected as a (a.id)}
+      <div class="flex flex-wrap items-center gap-3 border-t px-5 py-3" data-testid="forge-not-connected">
+        <p class="min-w-0 flex-[1_1_18rem] text-sm">
+          {t("connections.notConnectedYet", {
+            forge: t(`repository.writeAccess.forgeNames.${a.forgeKind}`),
+            host: forgeHost(a.webBaseUrl),
+          })}
+        </p>
+        <Button onclick={() => (signingInTo = a)}>
+          {t("connections.signIn.with", { forge: t(`repository.writeAccess.forgeNames.${a.forgeKind}`) })}
+        </Button>
+      </div>
+    {/each}
   {/if}
   <ul>
     {#each connections.data ?? [] as c (c.id)}
@@ -225,6 +245,16 @@
 
 {#if isAdmin(me)}<SignInAppsCard {me} />{/if}
 
+{#if signingInTo}
+  <SignInDialog
+    apps={[signingInTo]}
+    onClose={() => (signingInTo = null)}
+    onUseToken={() => {
+      signingInTo = null;
+      adding = true;
+    }}
+  />
+{/if}
 {#if choosing}
   <SignInDialog
     apps={apps.data ?? []}
