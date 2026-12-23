@@ -10,6 +10,10 @@ Security-relevant changes are listed under **Security** in every release.
 
 ### Fixed
 
+- **Signing in with Forgejo or Gitea failed with "bad-response"** (ADR 0031). They issue a signed JWT as the token, about 900
+  characters long with their default key, and GarnetOps took at most 500. Tokens up to 4096 characters are accepted now. Sign
+  in again after the update.
+
 - **A forge set up for signing in looked connected** (ADR 0031): registering Forgejo, Gitea or GitHub under Sign-in with a
   forge connects nobody's account, the admin's included, but nothing said so, and the repository list stayed out of reach.
   Connected accounts and **Add repository** now name every forge set up for signing in where your own account is not

@@ -30,6 +30,16 @@ afterAll(() => rmSync(work, { recursive: true, force: true }));
 const ORG = "org_signin";
 const ALEX = "user_alex";
 const TOKEN = "issued-access-token-0123456789";
+/**
+ * What Forgejo and Gitea issue on signing in: a JWT signed with RS256 and their 4096-bit key, about 900 characters. Built
+ * here, so no token-shaped text sits in the source.
+ */
+const b64 = (value: unknown) => Buffer.from(JSON.stringify(value)).toString("base64url");
+const FORGEJO_TOKEN = [
+  b64({ alg: "RS256", kid: "k".repeat(43), typ: "JWT" }),
+  b64({ gnt: 7, tt: 0, exp: 4_102_444_800, iat: 1_700_000_000 }),
+  "s".repeat(683),
+].join(".");
 const PUBLIC_URL = "https://garnetops.example.test";
 
 describe.skipIf(!adminUrl || !openssl)("signing in to a forge", () => {
@@ -248,7 +258,7 @@ describe.skipIf(!adminUrl || !openssl)("signing in to a forge", () => {
     let appId: string;
 
     beforeAll(async () => {
-      forge = await new FakeForge("gitea", TOKEN).start();
+      forge = await new FakeForge("gitea", FORGEJO_TOKEN).start();
       forgeMod.setForgeTestHooks({
         resolve: async () => ["192.168.1.20"],
         connectTo: () => "127.0.0.1",

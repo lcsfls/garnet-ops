@@ -94,7 +94,11 @@ export const LIMITS = {
 
 const CONNECT_ATTEMPTS = 4;
 /** Printable ASCII only, so a token can never smuggle a line break into a header. */
-const TOKEN_PATTERN = /^[\x21-\x7e]{8,500}$/;
+/**
+ * A token as it goes into the Authorization header: visible ASCII only. Long enough for the signed JWT Forgejo and Gitea issue
+ * on signing in (RS256 with their 4096-bit key: about 900 characters), not just for personal access tokens.
+ */
+const TOKEN_PATTERN = /^[\x21-\x7e]{8,4096}$/;
 const NAME_PATTERN = /^[A-Za-z0-9_.-]{1,100}$/;
 
 function mapNetworkError(error: unknown): ForgeError {
@@ -673,14 +677,8 @@ export async function requestDeviceCode(webBaseUrl: string, clientId: string): P
 }
 
 const tokenSchema = z.object({
-  access_token: z
-    .string()
-    .regex(/^[\x21-\x7e]{8,500}$/)
-    .optional(),
-  refresh_token: z
-    .string()
-    .regex(/^[\x21-\x7e]{8,1000}$/)
-    .optional(),
+  access_token: z.string().regex(TOKEN_PATTERN).optional(),
+  refresh_token: z.string().regex(TOKEN_PATTERN).optional(),
   expires_in: z.number().int().positive().optional(),
   error: z.string().max(100).optional(),
 });
