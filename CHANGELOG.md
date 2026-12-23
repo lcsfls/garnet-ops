@@ -8,6 +8,9 @@ Security-relevant changes are listed under **Security** in every release.
 
 ## [Unreleased]
 
+## [0.1.15] - 2026-12-23
+<!-- title: Connected forges behind a reverse proxy list their repositories -->
+
 ### Fixed
 
 - **Connected Forgejo and Gitea accounts behind a reverse proxy listed no repositories** (ADR 0030 addendum). GarnetOps kept
@@ -1733,7 +1736,8 @@ tagged; everything built until then is listed here.
 - Renovate (AGPL-3.0) excluded from the product; Semgrep Registry rules
   excluded because their license forbids competing products.
 
-[Unreleased]: https://github.com/lcsfls/garnet-ops/compare/v0.1.14...HEAD
+[Unreleased]: https://github.com/lcsfls/garnet-ops/compare/v0.1.15...HEAD
+[0.1.15]: https://github.com/lcsfls/garnet-ops/compare/v0.1.14...v0.1.15
 [0.1.14]: https://github.com/lcsfls/garnet-ops/compare/v0.1.13...v0.1.14
 [0.1.13]: https://github.com/lcsfls/garnet-ops/compare/v0.1.12...v0.1.13
 [0.1.12]: https://github.com/lcsfls/garnet-ops/compare/v0.1.11...v0.1.12
