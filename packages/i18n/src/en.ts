@@ -2652,6 +2652,16 @@ export const en = {
     accessToken: "Access token (https)",
     accessDeployKey: "Deploy key (SSH), created by GarnetOps",
     accessConnection: "Connected account",
+    fromAccountTitle: "From a connected account",
+    fromAccountText:
+      "Choose from the repositories your account can see. GarnetOps reads them with that account's token, and they stay private to you until you share them.",
+    fromAccountChoose: "Choose from {account}",
+    fromAccountNone:
+      "Connect your Forgejo, Gitea or GitHub account once, then choose repositories from a list instead of typing addresses and tokens.",
+    fromAccountConnect: "Connect an account",
+    orAddress: "Or add one by its address",
+    urlOnConnection:
+      "This repository is on the forge of your connected account ({account}). Choose it from the list instead: GarnetOps then uses the account's token, and you need no separate token or deploy key.",
     token: "Read-only access token",
     tokenHint: "Use a token that can only read this repository. It is never shown again.",
     submit: "Add and scan",

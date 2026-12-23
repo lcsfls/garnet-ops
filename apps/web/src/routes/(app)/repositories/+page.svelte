@@ -219,4 +219,8 @@
   {/if}
 </Card>
 
-<AddRepositoryDialog open={search.add === "1"} onClose={() => setSearch({ add: undefined }, true)} />
+<AddRepositoryDialog
+  open={search.add === "1"}
+  onClose={() => setSearch({ add: undefined }, true)}
+  email={me.user.email}
+/>

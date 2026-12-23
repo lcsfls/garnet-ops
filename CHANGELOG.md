@@ -8,6 +8,13 @@ Security-relevant changes are listed under **Security** in every release.
 
 ## [Unreleased]
 
+### Changed
+
+- **Add repository offers your connected accounts** ([docs/connected-accounts.md](docs/connected-accounts.md)): the dialog
+  now starts with **Choose from** for each of your connected accounts, which opens the account's list of repositories. An
+  address typed for a repository on the forge of a connected account points to that list as well, so the account's token is
+  used instead of a separate token or deploy key. Before, the list was only reachable through Settings → Connected accounts.
+
 ## [0.1.13] - 2026-12-18
 <!-- title: Security fixes in GarnetOps's own dependencies -->
 

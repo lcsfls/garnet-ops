@@ -3214,6 +3214,17 @@ test.describe("connected accounts (ADR 0030)", () => {
     const problems = watchForProblems(page);
     await signedInAt("now");
     await page.goto("/repositories");
+    // Without a connected account the add dialog says what one would give, and where to connect it.
+    await page.getByRole("button", { name: "Add repository" }).click();
+    const add = page.getByRole("dialog", { name: "Add a repository" });
+    await expect(add.getByTestId("add-from-account")).toContainText(
+      "Connect your Forgejo, Gitea or GitHub account once",
+    );
+    await expect(add.getByRole("link", { name: "Connect an account" })).toHaveAttribute(
+      "href",
+      "/settings?section=accounts",
+    );
+    await add.getByRole("button", { name: "Cancel" }).click();
     await page.getByRole("link", { name: "From a connected account" }).click();
     await expect(page).toHaveURL(/\/settings\?section=accounts$/);
     await expect(page.getByText("No account connected yet.")).toBeVisible();
@@ -3231,6 +3242,31 @@ test.describe("connected accounts (ADR 0030)", () => {
     await expect(connection).toContainText("3 repositories");
     // The token is sealed and shown nowhere.
     expect(await page.content()).not.toContain(FIXES.token);
+
+    // With one, the add dialog offers its list, also when an address on that forge is typed.
+    await page.goto("/repositories?add=1");
+    const addDialog = page.getByRole("dialog", { name: "Add a repository" });
+    const fromAccount = addDialog.getByTestId("add-from-account");
+    await expect(
+      fromAccount.getByRole("button", { name: "Choose from alex, forge.example.test" }),
+    ).toBeVisible();
+    await expect(addDialog.getByTestId("url-on-connection")).toHaveCount(0);
+    await addDialog
+      .getByLabel("Repository URL")
+      .fill(`https://forge.example.test:${E2E.forgePort}/team/website.git`);
+    const onConnection = addDialog.getByTestId("url-on-connection");
+    await expect(onConnection).toContainText("This repository is on the forge of your connected account");
+    await onConnection.getByRole("button", { name: "Choose from alex, forge.example.test" }).click();
+    await expect(addDialog).toBeHidden();
+    const fromDialog = page.getByRole("dialog", { name: "Choose repositories" });
+    await expect(fromDialog.getByTestId("repository-picker").getByRole("listitem")).toHaveCount(3);
+    await page.keyboard.press("Escape");
+    await expect(fromDialog).toBeHidden();
+    // Another forge's address gets no such hint.
+    await page.goto("/repositories?add=1");
+    await addDialog.getByLabel("Repository URL").fill("https://git.example.com/team/app.git");
+    await expect(addDialog.getByTestId("url-on-connection")).toHaveCount(0);
+    await page.goto("/settings?section=accounts");
 
     await connection.getByRole("button", { name: "Choose repositories" }).click();
     const picker = page.getByRole("dialog", { name: "Choose repositories" });

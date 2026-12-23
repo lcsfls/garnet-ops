@@ -2723,6 +2723,16 @@ export const de: Messages = {
     accessToken: "Zugangstoken (https)",
     accessDeployKey: "Deploy-Key (SSH), von GarnetOps erstellt",
     accessConnection: "Verbundenes Konto",
+    fromAccountTitle: "Aus einem verbundenen Konto",
+    fromAccountText:
+      "Wählen Sie aus den Repositorys, die Ihr Konto sieht. GarnetOps liest sie mit dem Token dieses Kontos, und sie bleiben privat für Sie, bis Sie sie teilen.",
+    fromAccountChoose: "Aus {account} wählen",
+    fromAccountNone:
+      "Verbinden Sie Ihr Forgejo-, Gitea- oder GitHub-Konto einmal, dann wählen Sie Repositorys aus einer Liste, statt Adressen und Tokens einzutippen.",
+    fromAccountConnect: "Konto verbinden",
+    orAddress: "Oder eines über seine Adresse hinzufügen",
+    urlOnConnection:
+      "Dieses Repository liegt auf der Forge Ihres verbundenen Kontos ({account}). Wählen Sie es besser aus der Liste: GarnetOps nutzt dann den Token des Kontos, und Sie brauchen keinen eigenen Token und keinen Deploy-Key.",
     token: "Token mit Lesezugriff",
     tokenHint: "Verwenden Sie ein Token, das nur dieses Repository lesen darf. Es wird nie wieder angezeigt.",
     submit: "Hinzufügen und scannen",

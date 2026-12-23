@@ -16,10 +16,14 @@
 </script>
 
 <script lang="ts">
-  import { createMutation, useQueryClient } from "@tanstack/svelte-query";
+  import { ListChecks } from "@lucide/svelte";
+  import { createMutation, createQuery, useQueryClient } from "@tanstack/svelte-query";
   import { ApiError, api } from "../../api.ts";
   import { t } from "../../i18n.svelte.ts";
   import { BULK_LIMIT, parseUrlList } from "../../repo-urls.ts";
+  import type { ForgeConnection } from "../../types.ts";
+  import { href } from "../../url.ts";
+  import RepositoryPicker from "../settings/connections/RepositoryPicker.svelte";
   import Alert from "../ui/Alert.svelte";
   import Button from "../ui/Button.svelte";
   import Dialog from "../ui/Dialog.svelte";
@@ -29,7 +33,8 @@
   import TextAreaField from "../ui/TextAreaField.svelte";
   import DeployKeyInstructions from "./DeployKeyInstructions.svelte";
 
-  let { open, onClose }: { open: boolean; onClose: () => void } = $props();
+  /** `email` is the person's, for the sign-in the picker may ask for again. */
+  let { open, onClose, email }: { open: boolean; onClose: () => void; email: string } = $props();
 
   const queryClient = useQueryClient();
   /** Several https:// repositories at once, all with the same access. */
@@ -43,6 +48,44 @@
   let error = $state<string | null>(null);
   let fieldErrors = $state<Record<string, string>>({});
   const urls = $derived(parseUrlList(urlList));
+
+  /**
+   * The person's connected accounts (ADR 0030): a repository on one of their forges is best chosen from the account's own
+   * list, which uses the account's token and keeps the repository private to them until it is shared.
+   */
+  const connections = createQuery(() => ({
+    queryKey: ["forge-connections"],
+    queryFn: () => api<ForgeConnection[]>("/forge-connections"),
+    enabled: open,
+  }));
+  const usable = $derived((connections.data ?? []).filter((c) => c.state === "ok"));
+  /** The account the picker is open for; it outlives this dialog, which closes when the picker opens. */
+  let picking = $state<ForgeConnection | null>(null);
+  let url = $state("");
+  const hostOf = (value: string): string | null => {
+    const text = value.trim();
+    // An SCP-style address (git@host:team/app.git) names its host before the colon.
+    const scp = /^[^@/\s]+@([^:/\s]+):/.exec(text);
+    if (scp) return (scp[1] as string).toLowerCase();
+    try {
+      return new URL(text).hostname.toLowerCase();
+    } catch {
+      return null;
+    }
+  };
+  const accountName = (c: ForgeConnection) => {
+    const host = hostOf(c.webBaseUrl) ?? c.webBaseUrl;
+    return c.accountLogin ? `${c.accountLogin}, ${host}` : host;
+  };
+  /** A connected account on the forge of the typed address. */
+  const matching = $derived.by(() => {
+    const host = hostOf(url);
+    return host ? (usable.find((c) => hostOf(c.webBaseUrl) === host) ?? null) : null;
+  });
+  function pickFrom(connection: ForgeConnection) {
+    picking = connection;
+    onClose();
+  }
 
   function fail(e: unknown, sent: string[] = []) {
     if (!(e instanceof ApiError)) {
@@ -109,6 +152,7 @@
       urlList = "";
       created = null;
       bulkResult = null;
+      url = "";
     }
   });
 
@@ -211,6 +255,29 @@
   {:else}
     <form class="grid gap-4" onsubmit={submit} novalidate={many}>
       {#if error}<Alert tone="error">{error}</Alert>{/if}
+      <!-- From a connected account (ADR 0030): a list to choose from instead of an address and a token. -->
+      <section class="grid gap-2 rounded-md border px-3.5 py-3" data-testid="add-from-account">
+        <h3 class="font-medium">{t("repositories.fromAccountTitle")}</h3>
+        {#if usable.length > 0}
+          <p class="text-sm text-muted-foreground">{t("repositories.fromAccountText")}</p>
+          <div class="flex flex-wrap gap-2">
+            {#each usable as connection (connection.id)}
+              <Button onclick={() => pickFrom(connection)}>
+                <ListChecks aria-hidden="true" class="size-4" />
+                {t("repositories.fromAccountChoose", { account: accountName(connection) })}
+              </Button>
+            {/each}
+          </div>
+        {:else}
+          <p class="text-sm text-muted-foreground">
+            {t("repositories.fromAccountNone")}
+            <a class="link" href={href("/settings", { section: "accounts" })} onclick={onClose}
+              >{t("repositories.fromAccountConnect")}</a
+            >
+          </p>
+        {/if}
+      </section>
+      <p class="text-sm font-medium text-muted-foreground">{t("repositories.orAddress")}</p>
       {#if many}
         <TextAreaField
           label={t("repositories.urls")}
@@ -229,11 +296,24 @@
           hint={t("repositories.urlHint")}
           error={fieldErrors.url}
           name="url"
+          bind:value={url}
           required
           autocomplete="off"
           spellcheck={false}
           class="font-mono"
         />
+        {#if matching}
+          {@const account = matching}
+          <div class="grid gap-2" data-testid="url-on-connection">
+            <Alert tone="info">{t("repositories.urlOnConnection", { account: accountName(account) })}</Alert>
+            <div>
+              <Button onclick={() => pickFrom(account)}>
+                <ListChecks aria-hidden="true" class="size-4" />
+                {t("repositories.fromAccountChoose", { account: accountName(account) })}
+              </Button>
+            </div>
+          </div>
+        {/if}
       {/if}
       <div>
         <button
@@ -299,3 +379,8 @@
     </form>
   {/if}
 </Dialog>
+{#if picking}
+  {#key picking.id}
+    <RepositoryPicker connection={picking} {email} onClose={() => (picking = null)} />
+  {/key}
+{/if}

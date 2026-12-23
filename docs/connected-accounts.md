@@ -60,6 +60,11 @@ refuses addresses such as `localhost` or cloud metadata addresses, as for fix pu
 
 ## Choosing repositories
 
+There are two ways to the list: **Choose repositories** next to the account in Settings → Connected accounts, and **Add
+repository** on the Repositories page, which offers **Choose from** with each of your connected accounts at the top. If you
+type the address of a repository on the forge of one of your accounts there, the dialog points to that account's list too:
+choosing it from the list uses the account's token, so no separate token or deploy key is needed.
+
 **Choose repositories** opens the list with a checkbox per repository, a filter, and **Add**. Repositories that are already
 monitored are marked and cannot be added twice. Each added repository:
 
