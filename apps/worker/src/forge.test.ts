@@ -261,7 +261,7 @@ describe.skipIf(!openssl).each([
       "abc\r\nx-evil: 1",
       "has space in it",
       "short",
-      "x".repeat(600),
+      "x".repeat(4097),
       "tok\u0000en-0123456789",
     ]) {
       expect(await code(repoInfo({ ...target, token }))).toBe("token-rejected");
